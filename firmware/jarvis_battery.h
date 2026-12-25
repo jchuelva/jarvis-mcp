@@ -1,6 +1,6 @@
 #pragma once
 // Lens colour only; retain the hardware's existing charge/power protections.
-// 0 red (normal/charging), 1 yellow (<=25%), 2 orange (<=10%).
+// 0 red (normal/charging), 1 orange (<=25%), 2 yellow (<=10%).
 // 3-point recovery hysteresis avoids colour flicker around thresholds.
 namespace jarvis_battery {
 inline int colour(int previous,int percent,bool charging,bool discharging){

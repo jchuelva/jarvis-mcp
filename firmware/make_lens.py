@@ -42,12 +42,12 @@ def pixel(x,y,state):
     blue=(2+gain*(7*glow+44*core)+4*ring+10*glass)
     # Keep the exact original red pixels for normal operation.
     # Recolour only the illuminated interior, never the metal or black surround.
-    if colour==1:  # yellow, low battery
-        green=max(green,red*.87)
-        blue*=.78
-    elif colour==2:  # orange, critically low
+    if colour==1:  # orange, low battery
         green=max(green,red*.43)
         blue*=.7
+    elif colour==2:  # yellow, critically low
+        green=max(green,red*.87)
+        blue*=.78
     return red,green,blue
 
 def rgb(x,y,state):
@@ -111,5 +111,5 @@ if __name__=='__main__':
     if len(sys.argv)>2:
         target=Path(sys.argv[2])
         png(target)
-        png(target.with_name('JARVIS_lente_amarilla.png'),4)
-        png(target.with_name('JARVIS_lente_naranja.png'),7)
+        png(target.with_name('JARVIS_lente_naranja.png'),4)
+        png(target.with_name('JARVIS_lente_amarilla.png'),7)

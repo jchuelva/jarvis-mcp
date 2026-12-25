@@ -1,9 +1,9 @@
-JARVIS v0.8 - Cesped Company
+JARVIS v0.9 - Cesped Company
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.8.bat y confirma S.
+Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.9.bat y confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
-Lente roja sin reloj ni iconos; amarillo al 25%, naranja al 10% de bateria.
+Lente roja sin reloj ni iconos; naranja al 25%, amarillo al 10% de bateria.
 El brillo sigue variando al escuchar y hablar. Al cargar vuelve a rojo.
 Conserva YARVIS, modo No molestar (23:00 a 08:00 por defecto),
 tiempo, titulares, volumen, ajuste de microfono y calendarios de Sevilla, Betis y Espana.
