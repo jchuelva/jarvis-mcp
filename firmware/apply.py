@@ -12,6 +12,7 @@ def replace(path,old,new):
         raise RuntimeError(f"Unexpected base source: {path}, anchor {old!r}")
     path.write_text(s.replace(old,new,1),encoding="utf-8")
 shutil.copyfile(here/"jarvis_tools.h",board/"jarvis_tools.h")
+shutil.copyfile(here/"jarvis_football.h",board/"jarvis_football.h")
 replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_tools.h"')
 replace(board/"sp-esp32-s3-1.28-box.cc",'        InitializePowerManager();','        InitializePowerManager();\n        jarvis::RegisterTools();')
 service=root/"main/audio/audio_service.cc"
@@ -63,4 +64,4 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 }
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
-print("JARVIS v0.2 source overlay applied")
+print("JARVIS v0.3 source overlay applied")

@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.2: local MCP tools, no cloud process or credentials.
+// JARVIS v0.3: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 #include <utility>
+
+#include "jarvis_football.h"
 
 namespace jarvis {
 inline std::string get(const std::string& url, size_t max_bytes, bool partial=false) {
@@ -118,6 +120,10 @@ inline void RegisterTools() {
            auto v=std::clamp(c->output_volume()+p["paso"].value<int>(),0,100);
            c->SetOutputVolume(v);return v;
        });
+    mcp.AddTool("self.jarvis.futbol",
+       "Consulta próximos partidos y horarios publicados por ESPN del Sevilla FC, Real Betis o selección masculina de España (todas las competiciones disponibles) o los próximos 14 días de LaLiga. Usa siempre para preguntas de cuándo juega, próximo partido o jornada. Valores: Sevilla, Betis, España, LaLiga. No inventes horarios cuando la fuente indique pendiente.",
+       PropertyList({Property("equipo",kPropertyTypeString)}),
+       [](const PropertyList& p)->ReturnValue {return football(p["equipo"].value<std::string>());});
     mcp.AddTool("self.jarvis.ajustar_microfono",
        "Solo para una petición explícita de diagnóstico o ajuste del micrófono y del umbral de activación YARVIS. No usar para volumen del altavoz. Ganancia en dB: 6,12,18,24 o 30. Umbral WakeNet en porcentaje: 45 a 65; menor significa más sensible. Ajustes persistentes. El umbral entra en vigor al reactivar el detector.",
        PropertyList({Property("ganancia_db",kPropertyTypeInteger,6,30),Property("umbral",kPropertyTypeInteger,45,65)}),
@@ -134,6 +140,6 @@ inline void RegisterTools() {
            ESP_LOGI("JARVIS_MIC","Tuning requested: gain=%d dB threshold=%d%%",gain,threshold);
            return std::string("Ganancia del micrófono ajustada a ")+std::to_string(gain)+" dB. Umbral de activación "+std::to_string(threshold)+"%; se aplica al reactivar el detector. Prueba YARVIS en reposo.";
        });
-    ESP_LOGI("JARVIS","v0.2 MCP tools registered: tiempo, noticias, volumen, ajustar_microfono");
+    ESP_LOGI("JARVIS","v0.3 MCP tools registered: tiempo, noticias, volumen, futbol, ajustar_microfono");
 }
 }
