@@ -1,0 +1,9 @@
+JARVIS v0.4 - Cesped Company
+
+Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
+Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.4.bat y confirma S.
+No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
+Prueba YARVIS, el cambio de intensidad de la lente y las consultas de futbol, tiempo, noticias y volumen.
+La voz se conserva; el timbre se seleccionara en la consola XiaoZhi.
+Las funciones de cine y microSD no se incluyen aun.
+En caso de error, comparte el registro con ChatGPT antes de repetir la escritura.

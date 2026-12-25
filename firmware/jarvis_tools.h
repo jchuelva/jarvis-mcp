@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.3: local MCP tools, no cloud process or credentials.
+// JARVIS v0.4: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -140,6 +140,6 @@ inline void RegisterTools() {
            ESP_LOGI("JARVIS_MIC","Tuning requested: gain=%d dB threshold=%d%%",gain,threshold);
            return std::string("Ganancia del micrófono ajustada a ")+std::to_string(gain)+" dB. Umbral de activación "+std::to_string(threshold)+"%; se aplica al reactivar el detector. Prueba YARVIS en reposo.";
        });
-    ESP_LOGI("JARVIS","v0.3 MCP tools registered: tiempo, noticias, volumen, futbol, ajustar_microfono");
+    ESP_LOGI("JARVIS","v0.4 MCP tools registered: tiempo, noticias, volumen, futbol, ajustar_microfono");
 }
 }

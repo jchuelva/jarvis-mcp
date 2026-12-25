@@ -173,7 +173,7 @@ public:
 };
 inline std::string query(const std::string& teamid,bool liga,int64_t now){
     std::string root="https://site.api.espn.com/apis/site/v2/sports/soccer/";
-    if(liga)return root+"esp.1/scoreboard?dates="+date_text(now,true,false)+"-"+date_text(now+14LL*86400,true,false)+"&limit=100&lang=es&region=es";
+    if(liga)return root+"esp.1/scoreboard?dates="+date_text(now,true,false)+"-"+date_text(now+14LL*86400,true,false);
     return root+"all/teams/"+teamid+"/schedule?fixture=true&lang=es&region=es";
 }
 } // namespace football_detail
@@ -188,34 +188,57 @@ inline std::string football(const std::string& team){
     else throw std::runtime_error("Elige Sevilla, Betis, España o LaLiga.");
     int64_t now=std::time(nullptr);
     if(now<1735689600LL)throw std::runtime_error("El reloj del robot aún no está sincronizado.");
-    auto http=Board::GetInstance().GetNetwork()->CreateHttp(3);
-    if(!http)throw std::runtime_error("No hay conexión disponible.");
-    http->SetTimeout(3500);http->SetHeader("Accept-Encoding","identity");
-    auto deadline=esp_timer_get_time()+12000000;
-    if(!http->Open("GET",query(id,liga,now)))throw std::runtime_error("No se pudo consultar ESPN.");
-    std::vector<Fixture> fixtures;Events reader;
-    try {
-        if(http->GetStatusCode()!=200)throw std::runtime_error("El calendario de ESPN no está disponible.");
-        char buf[1024];size_t total=0;const size_t max_count=liga?12:5;
-        auto consume=[&](const std::string& piece){
-            Fixture f{};
-            if(!read_fixture(piece,id,liga,now,f))return;
-            for(const auto& item:fixtures)if(item.id==f.id)return;
-            fixtures.push_back(std::move(f));
-            std::sort(fixtures.begin(),fixtures.end(),[](const auto& a,const auto& b){return a.when<b.when;});
-            if(fixtures.size()>max_count)fixtures.pop_back();
-        };
-        while(!reader.done()&&total<1024*1024&&esp_timer_get_time()<deadline){
-            int n=http->Read(buf,sizeof(buf));if(n<=0)break;
-            total+=static_cast<size_t>(n);
-            for(int i=0;i<n&&!reader.done();++i)reader.feed(buf[i],consume);
+    std::vector<Fixture> fixtures;
+    const size_t max_count=liga?12:5;
+    auto merge=[&](std::vector<Fixture>& dest,Fixture f){
+        for(const auto& item:dest)if(item.id==f.id)return;
+        dest.push_back(std::move(f));
+        std::sort(dest.begin(),dest.end(),[](const auto& a,const auto& b){return a.when<b.when;});
+        if(dest.size()>max_count)dest.pop_back();
+    };
+    auto retrieve=[&](const std::string& url)->bool {
+        auto http=Board::GetInstance().GetNetwork()->CreateHttp(3);
+        if(!http)throw std::runtime_error("No hay conexión disponible.");
+        http->SetTimeout(3500);http->SetHeader("Accept-Encoding","identity");
+        auto deadline=esp_timer_get_time()+12000000;
+        if(!http->Open("GET",url))return false;
+        std::vector<Fixture> temp;
+        Events reader;
+        try {
+            if(http->GetStatusCode()!=200){http->Close();return false;}
+            char buf[1024];size_t total=0;
+            auto consume=[&](const std::string& piece){
+                Fixture f{};
+                if(read_fixture(piece,id,liga,now,f))merge(temp,std::move(f));
+            };
+            while(!reader.done()&&total<1024*1024&&esp_timer_get_time()<deadline){
+                int n=http->Read(buf,sizeof(buf));if(n<=0)break;
+                total+=static_cast<size_t>(n);
+                for(int i=0;i<n&&!reader.done();++i)reader.feed(buf[i],consume);
+            }
+            if(!reader.done()){http->Close();return false;}
+        }catch(...){http->Close();throw;}
+        http->Close();
+        for(auto& f:temp)merge(fixtures,std::move(f));
+        return true;
+    };
+    if(!liga) {
+        if(!retrieve(query(id,false,now)))throw std::runtime_error("Calendario del equipo no disponible.");
+    } else {
+        const std::string url=query("",true,now);
+        // Some ESPN scoreboard deployments reject the multi-parameter query.
+        // Try simplest URL, then a limited query and two shorter windows.
+        if(!retrieve(url)&&!retrieve(url+"&limit=50")){
+            auto root=std::string("https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard?dates=");
+            auto first=root+date_text(now,true,false)+"-"+date_text(now+7LL*86400,true,false);
+            auto second=root+date_text(now+8LL*86400,true,false)+"-"+date_text(now+14LL*86400,true,false);
+            if(!retrieve(first)||!retrieve(second))
+                throw std::runtime_error("Calendario de LaLiga no disponible o incompleto.");
         }
-        if(!reader.done())throw std::runtime_error("Calendario incompleto o no disponible. No inventes partidos.");
-    }catch(...){http->Close();throw;}
-    http->Close();
+    }
     ESP_LOGI("JARVIS_FUTBOL","Calendar retrieved: %u future fixtures",static_cast<unsigned>(fixtures.size()));
     std::string result="Fuente: ESPN. Horas de España peninsular. Calendario de "+target+". ";
-    if(liga)result+="Consulta de los siguientes 14 días. ";
+    if(liga)result+="Hasta 12 próximos partidos en los siguientes 14 días. ";
     if(fixtures.empty())return result+"La fuente no devuelve próximos partidos programados; no significa que no haya competiciones previstas.";
     result+="Responde solo con estos datos, no inventes fechas, horarios ni competiciones. Un horario pendiente no es una hora confirmada.\n";
     for(const auto& f:fixtures){

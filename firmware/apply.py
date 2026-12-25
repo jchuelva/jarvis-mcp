@@ -2,6 +2,7 @@
 """Overlay JARVIS on the inspected XiaoZhi v2.4.2 source. Fails if anchors changed."""
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
@@ -13,8 +14,85 @@ def replace(path,old,new):
     path.write_text(s.replace(old,new,1),encoding="utf-8")
 shutil.copyfile(here/"jarvis_tools.h",board/"jarvis_tools.h")
 shutil.copyfile(here/"jarvis_football.h",board/"jarvis_football.h")
+subprocess.run([sys.executable,str(here/"make_lens.py"),str(board/"jarvis_lens_generated.h")],check=True)
+replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_lens_generated.h"\n#include <cstring>')
 replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_tools.h"')
 replace(board/"sp-esp32-s3-1.28-box.cc",'        InitializePowerManager();','        InitializePowerManager();\n        jarvis::RegisterTools();')
+# Only change the board's visual presentation, not its audio, touch, or power handling.
+replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(status_bar_, LV_HOR_RES * 0.33, 0);
+    }
+};""", """        lv_obj_set_style_pad_right(status_bar_, LV_HOR_RES * 0.33, 0);
+        JarvisDarkTheme();
+        JarvisRenderLens();
+    }
+
+    void SetEmotion(const char* emotion) override {
+        (void)emotion;
+        if (!setup_ui_called_) return;
+        DisplayLockGuard lock(this);
+        JarvisRenderLens();
+    }
+
+    void SetStatus(const char* status) override {
+        SpiLcdDisplay::SetStatus(status);
+        if (!setup_ui_called_ || !status) return;
+        DisplayLockGuard lock(this);
+        if (std::strcmp(status, Lang::Strings::LISTENING) == 0)
+            lens_state_ = 1;
+        else if (std::strcmp(status, Lang::Strings::SPEAKING) == 0)
+            lens_state_ = 2;
+        else if (std::strcmp(status, Lang::Strings::STANDBY) == 0)
+            lens_state_ = 0;
+        JarvisRenderLens();
+    }
+
+    void SetTheme(Theme* theme) override {
+        SpiLcdDisplay::SetTheme(theme);
+        if (!setup_ui_called_) return;
+        DisplayLockGuard lock(this);
+        JarvisDarkTheme();
+        JarvisRenderLens();
+    }
+
+private:
+    int lens_state_ = 0;
+    int rendered_state_ = -1;
+    void JarvisDarkTheme() {
+        auto dark = lv_color_black();
+        auto light = lv_color_white();
+        auto screen = lv_screen_active();
+        lv_obj_set_style_bg_color(screen, dark, 0);
+        if (container_) {
+            lv_obj_set_style_bg_image_src(container_, nullptr, 0);
+            lv_obj_set_style_bg_color(container_, dark, 0);
+        }
+        for (auto* bar : {top_bar_, bottom_bar_, content_}) {
+            if (bar) lv_obj_set_style_bg_color(bar, dark, 0);
+        }
+        for (auto* label : {network_label_, status_label_, notification_label_, mute_label_, battery_label_, chat_message_label_}) {
+            if (label) lv_obj_set_style_text_color(label, light, 0);
+        }
+    }
+    void JarvisRenderLens() {
+        if (!emoji_image_) return;
+        if (gif_controller_) {
+            gif_controller_->Stop();
+            gif_controller_.reset();
+        }
+        if (emoji_label_) lv_obj_add_flag(emoji_label_, LV_OBJ_FLAG_HIDDEN);
+        if (emoji_box_) {
+            lv_obj_set_size(emoji_box_, jarvis_lens::size, jarvis_lens::size);
+            lv_obj_center(emoji_box_);
+        }
+        if (rendered_state_ != lens_state_) {
+            lv_image_set_src(emoji_image_, jarvis_lens::image(lens_state_));
+            rendered_state_ = lens_state_;
+        }
+        lv_obj_center(emoji_image_);
+        lv_obj_remove_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
+    }
+};""")
+
 service=root/"main/audio/audio_service.cc"
 replace(service,'                audio_engine_->Feed(std::move(data));','''                // Aggregate signal statistics only; never record or export microphone samples.
                 if (bits & AS_EVENT_WAKE_WORD_RUNNING) {
@@ -64,4 +142,4 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 }
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
-print("JARVIS v0.3 source overlay applied")
+print("JARVIS v0.4 source overlay applied")
