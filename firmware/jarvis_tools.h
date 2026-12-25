@@ -1,8 +1,9 @@
 #pragma once
-// JARVIS v0.1: local MCP tools, no cloud process or credentials.
+// JARVIS v0.2: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
+#include "settings.h"
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <algorithm>
@@ -117,6 +118,22 @@ inline void RegisterTools() {
            auto v=std::clamp(c->output_volume()+p["paso"].value<int>(),0,100);
            c->SetOutputVolume(v);return v;
        });
-    ESP_LOGI("JARVIS","MCP tools registered: tiempo, noticias, volumen");
+    mcp.AddTool("self.jarvis.ajustar_microfono",
+       "Solo para una petición explícita de diagnóstico o ajuste del micrófono y del umbral de activación YARVIS. No usar para volumen del altavoz. Ganancia en dB: 6,12,18,24 o 30. Umbral WakeNet en porcentaje: 45 a 65; menor significa más sensible. Ajustes persistentes. El umbral entra en vigor al reactivar el detector.",
+       PropertyList({Property("ganancia_db",kPropertyTypeInteger,6,30),Property("umbral",kPropertyTypeInteger,45,65)}),
+       [](const PropertyList& p)->ReturnValue {
+           auto c=Board::GetInstance().GetAudioCodec();
+           if(!c)throw std::runtime_error("Micrófono no disponible.");
+           int gain=p["ganancia_db"].value<int>();
+           int threshold=p["umbral"].value<int>();
+           if(gain<6||gain>30||gain%6!=0||threshold<45||threshold>65)
+               throw std::runtime_error("Ganancia válida: 6,12,18,24,30 dB. Umbral: 45-65.");
+           c->SetInputGain(static_cast<float>(gain));
+           if(c->input_gain()!=static_cast<float>(gain))throw std::runtime_error("No se pudo ajustar la ganancia.");
+           { Settings cfg("jarvis_audio",true); cfg.SetInt("gain",gain); cfg.SetInt("threshold",threshold); }
+           ESP_LOGI("JARVIS_MIC","Tuning requested: gain=%d dB threshold=%d%%",gain,threshold);
+           return std::string("Ganancia del micrófono ajustada a ")+std::to_string(gain)+" dB. Umbral de activación "+std::to_string(threshold)+"%; se aplica al reactivar el detector. Prueba YARVIS en reposo.";
+       });
+    ESP_LOGI("JARVIS","v0.2 MCP tools registered: tiempo, noticias, volumen, ajustar_microfono");
 }
 }

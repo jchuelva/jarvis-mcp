@@ -1,4 +1,4 @@
-name: JARVIS v0.1 firmware (Spotpear 1.28 BOX)
+name: JARVIS v0.2 firmware (Spotpear 1.28 BOX)
 on:
   push:
     paths:
@@ -40,13 +40,13 @@ jobs:
           set -e
           mkdir -p output
           python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); assert b[0]==0xe9 and len(b)<=0x3f0000, "Invalid or oversized ESP application"; print("Image bytes:", len(b))'
-          cp upstream/build/xiaozhi.bin output/jarvis_v0_1_app.bin
+          cp upstream/build/xiaozhi.bin output/jarvis_v0_2_app.bin
           cp upstream/partitions/v2/16m.csv output/partitions-reference.csv
-          (cd output && sha256sum jarvis_v0_1_app.bin > SHA256.txt)
+          (cd output && sha256sum jarvis_v0_2_app.bin > SHA256.txt)
       - name: Upload app-only test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-spotpear-1.28-v0.1-app-only
+          name: jarvis-spotpear-1.28-v0.2-app-only
           path: output/
           if-no-files-found: error
           retention-days: 7

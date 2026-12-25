@@ -1,4 +1,4 @@
-# JARVIS — Firmware experimental v0.1
+# JARVIS — Firmware experimental v0.2
 
 Placa única: Spotpear ESP32-S3 1.28 BOX, N16R8, pantalla redonda GC9A01, códec ES8311, firmware base XiaoZhi 2.4.2 (commit e8d8a4010788afd60f0c8aa3b2e3d0a7bb8f02e5).
 
@@ -8,7 +8,7 @@ Esta primera fase añade herramientas MCP directamente en el ESP32, sin un servi
 - aumento/reducción de volumen;
 - diagnóstico de WakeNet Jarvis: contadores, niveles de señal y estado del detector, sin guardar muestras de sonido.
 
-No afirma corregir todavía el fallo de activación. Hay que validar el binario en el dispositivo y leer los logs. La voz se configura en XiaoZhi; es-ES en la compilación configura recursos de interfaz, no fuerza el timbre del TTS.
+v0.2: ganancia inicial de micrófono 18 dB (antes 30), umbral WakeNet 0.52, diagnóstico de muestras cercanas a saturación y herramienta explícita ajustar_microfono para calibrar sin reflashear. No afirma corregir todavía el fallo de activación. Hay que validar el binario en el dispositivo y leer los logs. La voz se configura en XiaoZhi; es-ES en la compilación configura recursos de interfaz, no fuerza el timbre del TTS.
 
 Pendientes: fútbol (datos y credencial/cobertura), MP3 microSD/ID3/controles por voz mientras suena música (hay que confirmar pines y controlador de la tarjeta), ojos animados. No se incluye música ni se descarga.
 
