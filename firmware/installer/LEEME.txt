@@ -1,9 +1,10 @@
-JARVIS v0.5 - Cesped Company
+JARVIS v0.6 - Cesped Company
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.5.bat y confirma S.
+Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.6.bat y confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
-Prueba YARVIS, lente roja y consultas de futbol, tiempo, noticias y volumen.
+Prueba YARVIS, lente roja a pantalla limpia sin reloj, subtitulos ni iconos, y consultas de futbol, tiempo, noticias y volumen.
+Se conserva la informacion imprescindible de configuracion y alertas de bateria.
 No molestar habilitado por defecto de 23:00 a 08:00 (hora peninsular). Fuera del horario, prueba YARVIS; dentro, toca la pantalla.
 Di: cambia el horario de No molestar a 22:00 a 08:00. Tambien puedes consultar, deshabilitar o habilitar el horario. El reloj se sincroniza por Internet; hasta entonces el modo habilitado bloquea la voz para evitar activaciones inesperadas.
 La voz se conserva; el timbre se seleccionara en la consola XiaoZhi.

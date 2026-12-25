@@ -5,9 +5,9 @@ from math import hypot, exp, sin, cos, atan2, pi
 from pathlib import Path
 import struct, zlib, sys
 
-SIZE=176
+SIZE=224
 def pixel(x,y,state):
-    dx=x-(SIZE-1)/2; dy=y-(SIZE-1)/2
+    dx=(x-(SIZE-1)/2)*176/SIZE; dy=(y-(SIZE-1)/2)*176/SIZE
     r=hypot(dx,dy); a=atan2(dy,dx)
     gain=(0.69,1.0,1.16)[state]
     # Feathered black mounting edge, satin metal bevel, glass and optical rings.

@@ -24,6 +24,7 @@ replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(s
 };""", """        lv_obj_set_style_pad_right(status_bar_, LV_HOR_RES * 0.33, 0);
         JarvisDarkTheme();
         JarvisRenderLens();
+        JarvisApplyVisibility();
     }
 
     void SetEmotion(const char* emotion) override {
@@ -31,19 +32,58 @@ replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(s
         if (!setup_ui_called_) return;
         DisplayLockGuard lock(this);
         JarvisRenderLens();
+        JarvisApplyVisibility();
     }
 
     void SetStatus(const char* status) override {
         SpiLcdDisplay::SetStatus(status);
         if (!setup_ui_called_ || !status) return;
         DisplayLockGuard lock(this);
-        if (std::strcmp(status, Lang::Strings::LISTENING) == 0)
+        const bool listening = std::strcmp(status, Lang::Strings::LISTENING) == 0;
+        const bool connecting = std::strcmp(status, Lang::Strings::CONNECTING) == 0;
+        const bool speaking = std::strcmp(status, Lang::Strings::SPEAKING) == 0;
+        const bool idle = std::strcmp(status, Lang::Strings::STANDBY) == 0 ||
+                          std::strcmp(status, "No molestar") == 0;
+        const bool boot = std::strcmp(status, Lang::Strings::INITIALIZING) == 0 ||
+                          std::strcmp(status, Lang::Strings::CHECKING_NEW_VERSION) == 0 ||
+                          std::strcmp(status, Lang::Strings::LOADING_PROTOCOL) == 0 ||
+                          std::strcmp(status, Lang::Strings::REGISTERING_NETWORK) == 0 ||
+                          std::strcmp(status, Lang::Strings::DETECTING_MODULE) == 0;
+        bool clean = listening || connecting || speaking || idle || boot;
+        bool was_clean = lens_only_.exchange(clean);
+        if (listening || connecting)
             lens_state_ = 1;
-        else if (std::strcmp(status, Lang::Strings::SPEAKING) == 0)
+        else if (speaking)
             lens_state_ = 2;
-        else if (std::strcmp(status, Lang::Strings::STANDBY) == 0 || std::strcmp(status, "No molestar") == 0)
+        else
             lens_state_ = 0;
+        if (clean && !was_clean && chat_message_label_)
+            lv_label_set_text(chat_message_label_, "");
         JarvisRenderLens();
+        JarvisApplyVisibility();
+    }
+
+    void SetChatMessage(const char* role, const char* content) override {
+        // Normal operation: no subtitles or chat bubbles over the optical lens.
+        // Provisioning, update and error screens still get their essential text.
+        if (!setup_ui_called_ || !lens_only_.load()) {
+            SpiLcdDisplay::SetChatMessage(role, content);
+            return;
+        }
+        DisplayLockGuard lock(this);
+        JarvisApplyVisibility();
+    }
+
+    void SetPreviewImage(std::unique_ptr<LvglImage> image) override {
+        if (!lens_only_.load()) SpiLcdDisplay::SetPreviewImage(std::move(image));
+    }
+
+    void UpdateStatusBar(bool update_all = false) override {
+        // Keep battery/WiFi monitoring, but never render routine clock or icons.
+        SpiLcdDisplay::UpdateStatusBar(update_all);
+        if (!setup_ui_called_) return;
+        DisplayLockGuard lock(this);
+        JarvisApplyVisibility();
     }
 
     void SetTheme(Theme* theme) override {
@@ -52,11 +92,33 @@ replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(s
         DisplayLockGuard lock(this);
         JarvisDarkTheme();
         JarvisRenderLens();
+        JarvisApplyVisibility();
     }
 
 private:
     int lens_state_ = 0;
     int rendered_state_ = -1;
+    std::atomic<bool> lens_only_{true};
+
+    void JarvisApplyVisibility() {
+        const bool clean = lens_only_.load();
+        // Keep the low-battery popup separate. Only reveal bars on provisioning
+        // or error/status screens; normal idle/listen/speak has no clock/text.
+        for (auto* obj : {top_bar_, status_bar_, bottom_bar_, content_}) {
+            if (!obj) continue;
+            if (clean) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            else if (obj != bottom_bar_) lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (clean) {
+            if (emoji_label_) lv_obj_add_flag(emoji_label_, LV_OBJ_FLAG_HIDDEN);
+            if (preview_image_) lv_obj_add_flag(preview_image_, LV_OBJ_FLAG_HIDDEN);
+            if (emoji_box_) lv_obj_remove_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN);
+            if (emoji_image_) lv_obj_remove_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
+        }
+        if (low_battery_popup_ && !lv_obj_has_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN))
+            lv_obj_move_foreground(low_battery_popup_);
+    }
+
     void JarvisDarkTheme() {
         auto dark = lv_color_black();
         auto light = lv_color_white();
@@ -88,6 +150,7 @@ private:
             lv_image_set_src(emoji_image_, jarvis_lens::image(lens_state_));
             rendered_state_ = lens_state_;
         }
+        lv_image_set_scale(emoji_image_, lens_only_.load() ? 256 : 176);
         lv_obj_center(emoji_image_);
         lv_obj_remove_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
     }
@@ -166,4 +229,4 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 }
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
-print("JARVIS v0.5 source overlay applied")
+print("JARVIS v0.6 source overlay applied")
