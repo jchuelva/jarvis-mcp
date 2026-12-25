@@ -1,12 +1,17 @@
-JARVIS v0.6 - Cesped Company
+JARVIS v0.7 - Cesped Company
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.6.bat y confirma S.
+Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.7.bat y confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
-Prueba YARVIS, lente roja a pantalla limpia sin reloj, subtitulos ni iconos, y consultas de futbol, tiempo, noticias y volumen.
-Se conserva la informacion imprescindible de configuracion y alertas de bateria.
-No molestar habilitado por defecto de 23:00 a 08:00 (hora peninsular). Fuera del horario, prueba YARVIS; dentro, toca la pantalla.
-Di: cambia el horario de No molestar a 22:00 a 08:00. Tambien puedes consultar, deshabilitar o habilitar el horario. El reloj se sincroniza por Internet; hasta entonces el modo habilitado bloquea la voz para evitar activaciones inesperadas.
-La voz se conserva; el timbre se seleccionara en la consola XiaoZhi.
-Las funciones de cine y microSD no se incluyen aun.
-En caso de error, comparte el registro con ChatGPT antes de repetir la escritura.
+Conserva la lente roja de v0.6, YARVIS, modo No molestar (23:00 a 08:00 por defecto),
+tiempo, titulares, volumen, ajuste de microfono y calendarios de Sevilla, Betis y Espana.
+
+Nuevas consultas (Internet por Wi-Fi, no requiere otro ordenador):
+- En que puesto va el Sevilla? Cuantos puntos tiene el Betis? Clasificacion de Primera Division.
+- Como va el mundial de Formula 1? Cuantos puntos tiene Alonso?
+- Clasificacion de constructores de Formula 1.
+- Cuando es la proxima carrera? Calendario de Formula 1 de 2027.
+LaLiga: ESPN. F1: Jolpica F1. Si la fuente no tiene datos de la temporada, no inventar.
+Horarios publicados de la carrera principal en hora peninsular espanola.
+La voz se conserva. Cine, microSD y el calendario general de LaLiga siguen pendientes.
+En caso de error comparte el registro antes de repetir la escritura.

@@ -1,4 +1,4 @@
-name: JARVIS v0.6 firmware (Spotpear 1.28 BOX)
+name: JARVIS v0.7 firmware (Spotpear 1.28 BOX)
 on:
   push:
     paths:
@@ -21,6 +21,9 @@ jobs:
       - name: Check public football data source
         continue-on-error: true
         run: python3 firmware/probe_football.py
+      - name: Check sports data sources
+        continue-on-error: true
+        run: python3 firmware/probe_sports.py
       - name: Checkout exact upstream version
         uses: actions/checkout@v4
         with:
@@ -43,17 +46,18 @@ jobs:
           set -e
           mkdir -p output
           python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); assert b[0]==0xe9 and len(b)<=0x3f0000, "Invalid or oversized ESP application"; print("Image bytes:", len(b))'
-          cp upstream/build/xiaozhi.bin output/jarvis_v0_6_app.bin
+          cp upstream/build/xiaozhi.bin output/jarvis_v0_7_app.bin
           cp upstream/partitions/v2/16m.csv output/partitions-reference.csv
           if [ -f football-source-check.json ]; then cp football-source-check.json output/; fi
-          (cd output && sha256sum jarvis_v0_6_app.bin > SHA256.txt)
+          if [ -f sports-source-check.json ]; then cp sports-source-check.json output/; fi
+          (cd output && sha256sum jarvis_v0_7_app.bin > SHA256.txt)
           python3 firmware/make_lens.py /tmp/jarvis_lens_generated.h output/JARVIS_lente_roja.png
-          python3 -c 'from pathlib import Path; sha=Path("output/SHA256.txt").read_text().split()[0]; p=Path("firmware/installer/INSTALAR_JARVIS_v0.6.bat.template"); s=p.read_text(); assert s.count("__SHA256__")==1; Path("output/INSTALAR_JARVIS_v0.6.bat").write_bytes(s.replace("__SHA256__",sha).replace("\n","\r\n").encode("ascii"))'
+          python3 -c 'from pathlib import Path; sha=Path("output/SHA256.txt").read_text().split()[0]; p=Path("firmware/installer/INSTALAR_JARVIS_v0.7.bat.template"); s=p.read_text(); assert s.count("__SHA256__")==1; Path("output/INSTALAR_JARVIS_v0.7.bat").write_bytes(s.replace("__SHA256__",sha).replace("\n","\r\n").encode("ascii"))'
           cp firmware/installer/LEEME.txt output/
       - name: Upload app-only test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-spotpear-1.28-v0.6-app-only
+          name: jarvis-spotpear-1.28-v0.7-app-only
           path: output/
           if-no-files-found: error
           retention-days: 7

@@ -14,6 +14,7 @@ def replace(path,old,new):
     path.write_text(s.replace(old,new,1),encoding="utf-8")
 shutil.copyfile(here/"jarvis_tools.h",board/"jarvis_tools.h")
 shutil.copyfile(here/"jarvis_football.h",board/"jarvis_football.h")
+shutil.copyfile(here/"jarvis_sports.h",board/"jarvis_sports.h")
 subprocess.run([sys.executable,str(here/"make_lens.py"),str(board/"jarvis_lens_generated.h")],check=True)
 replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_lens_generated.h"\n#include <cstring>')
 replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_tools.h"')
@@ -229,4 +230,4 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 }
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
-print("JARVIS v0.6 source overlay applied")
+print("JARVIS v0.7 source overlay applied")

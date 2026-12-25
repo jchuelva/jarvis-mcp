@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.6: local MCP tools, no cloud process or credentials.
+// JARVIS v0.7: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -14,6 +14,7 @@
 
 #include "jarvis_dnd.h"
 #include "jarvis_football.h"
+#include "jarvis_sports.h"
 
 namespace jarvis {
 inline std::string get(const std::string& url, size_t max_bytes, bool partial=false) {
@@ -125,6 +126,26 @@ inline void RegisterTools() {
        "Consulta próximos partidos y horarios publicados por ESPN del Sevilla FC, Real Betis o selección masculina de España (todas las competiciones disponibles) o los próximos 14 días de LaLiga. Usa siempre para preguntas de cuándo juega, próximo partido o jornada. Valores: Sevilla, Betis, España, LaLiga. No inventes horarios cuando la fuente indique pendiente.",
        PropertyList({Property("equipo",kPropertyTypeString)}),
        [](const PropertyList& p)->ReturnValue {return football(p["equipo"].value<std::string>());});
+    mcp.AddTool("self.jarvis.clasificacion_liga",
+       "Consulta la tabla ACTUAL de Primera División española (LaLiga), posiciones de los 20 equipos, puntos y partidos jugados. Usa SIEMPRE para clasificación, puesto o puntos del Sevilla, Betis o cualquier equipo de Liga. Temporada 0 = actual; si se pide una pasada, usa año inicial (2025 para 2025/26).",
+       PropertyList({Property("temporada",kPropertyTypeInteger,0,2100)}),
+       [](const PropertyList& p)->ReturnValue {return sports_detail::league(p["temporada"].value<int>());});
+    mcp.AddTool("self.jarvis.f1_clasificacion",
+       "Consulta clasificación y puntos del mundial de Fórmula 1, de pilotos o escuderías. Usa SIEMPRE para preguntas de posición, puntos, líder, Alonso, Sainz o campeonato F1. Tipo pilotos o constructores. Temporada 0 = año actual; o año explícito.",
+       PropertyList({Property("tipo",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
+       [](const PropertyList& p)->ReturnValue {
+           auto tipo=p["tipo"].value<std::string>();
+           if(tipo!="pilotos"&&tipo!="constructores")throw std::runtime_error("Tipo: pilotos o constructores.");
+           return sports_detail::f1_standings(p["temporada"].value<int>(),tipo=="constructores");
+       });
+    mcp.AddTool("self.jarvis.f1_calendario",
+       "Consulta fechas y horas publicadas de carreras de Fórmula 1, calendario de Grandes Premios o próxima carrera. Alcance proxima o calendario. Temporada 0 = actual; para próxima carrera busca la próxima temporada si ha finalizado la actual. Horario peninsular español.",
+       PropertyList({Property("alcance",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
+       [](const PropertyList& p)->ReturnValue {
+           auto a=p["alcance"].value<std::string>();
+           if(a!="proxima"&&a!="calendario")throw std::runtime_error("Alcance: proxima o calendario.");
+           return sports_detail::f1_calendar(p["temporada"].value<int>(),a=="proxima");
+       });
     mcp.AddTool("self.jarvis.no_molestar_estado",
        "Consulta el horario diario, estado y hora local del modo No molestar. No modifica nada.",
        PropertyList(),
@@ -153,6 +174,6 @@ inline void RegisterTools() {
            ESP_LOGI("JARVIS_MIC","Tuning requested: gain=%d dB threshold=%d%%",gain,threshold);
            return std::string("Ganancia del micrófono ajustada a ")+std::to_string(gain)+" dB. Umbral de activación "+std::to_string(threshold)+"%; se aplica al reactivar el detector. Prueba YARVIS en reposo.";
        });
-    ESP_LOGI("JARVIS","v0.6 MCP tools registered: tiempo, noticias, volumen, futbol, no_molestar, ajustar_microfono");
+    ESP_LOGI("JARVIS","v0.7 MCP tools registered: tiempo, noticias, volumen, futbol, clasificacion_liga, f1, no_molestar, ajustar_microfono");
 }
 }
