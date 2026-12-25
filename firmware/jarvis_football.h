@@ -186,7 +186,7 @@ inline std::string football(const std::string& team){
     else if(team=="España"||team=="Espana"||team=="Selección española"||team=="seleccion"){id="164";target="España";}
     else if(team=="LaLiga"||team=="Liga"||team=="liga"){liga=true;target="LaLiga";}
     else throw std::runtime_error("Elige Sevilla, Betis, España o LaLiga.");
-    int64_t now=std::time(nullptr);
+    int64_t now=jarvis_clock::utc_now();
     if(now<1735689600LL)throw std::runtime_error("El reloj del robot aún no está sincronizado.");
     std::vector<Fixture> fixtures;
     const size_t max_count=liga?12:5;

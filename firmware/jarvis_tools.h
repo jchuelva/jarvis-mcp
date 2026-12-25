@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.4: local MCP tools, no cloud process or credentials.
+// JARVIS v0.5: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -12,6 +12,7 @@
 #include <vector>
 #include <utility>
 
+#include "jarvis_dnd.h"
 #include "jarvis_football.h"
 
 namespace jarvis {
@@ -124,6 +125,18 @@ inline void RegisterTools() {
        "Consulta próximos partidos y horarios publicados por ESPN del Sevilla FC, Real Betis o selección masculina de España (todas las competiciones disponibles) o los próximos 14 días de LaLiga. Usa siempre para preguntas de cuándo juega, próximo partido o jornada. Valores: Sevilla, Betis, España, LaLiga. No inventes horarios cuando la fuente indique pendiente.",
        PropertyList({Property("equipo",kPropertyTypeString)}),
        [](const PropertyList& p)->ReturnValue {return football(p["equipo"].value<std::string>());});
+    mcp.AddTool("self.jarvis.no_molestar_estado",
+       "Consulta el horario diario, estado y hora local del modo No molestar. No modifica nada.",
+       PropertyList(),
+       [](const PropertyList&)->ReturnValue {return jarvis_dnd::describe();});
+    mcp.AddTool("self.jarvis.no_molestar_horario",
+       "Cambia el horario diario del modo No molestar explícitamente solicitado por el usuario y lo habilita. Horas peninsulares españolas en HH:MM (por ejemplo 22:00 y 08:00). Si solo cambia una hora, usa mantener para la otra. Después guarda el cambio; no hace falta reiniciar.",
+       PropertyList({Property("inicio",kPropertyTypeString),Property("fin",kPropertyTypeString)}),
+       [](const PropertyList& p)->ReturnValue {return jarvis_dnd::configure(p["inicio"].value<std::string>(),p["fin"].value<std::string>());});
+    mcp.AddTool("self.jarvis.no_molestar_activar",
+       "Habilita (1) o deshabilita (0) el horario diario No molestar exclusivamente si el usuario lo solicita. Conserva las horas configuradas. No impide activar tocando la pantalla.",
+       PropertyList({Property("activar",kPropertyTypeInteger,0,1)}),
+       [](const PropertyList& p)->ReturnValue {return jarvis_dnd::enable(p["activar"].value<int>()==1);});
     mcp.AddTool("self.jarvis.ajustar_microfono",
        "Solo para una petición explícita de diagnóstico o ajuste del micrófono y del umbral de activación YARVIS. No usar para volumen del altavoz. Ganancia en dB: 6,12,18,24 o 30. Umbral WakeNet en porcentaje: 45 a 65; menor significa más sensible. Ajustes persistentes. El umbral entra en vigor al reactivar el detector.",
        PropertyList({Property("ganancia_db",kPropertyTypeInteger,6,30),Property("umbral",kPropertyTypeInteger,45,65)}),
@@ -140,6 +153,6 @@ inline void RegisterTools() {
            ESP_LOGI("JARVIS_MIC","Tuning requested: gain=%d dB threshold=%d%%",gain,threshold);
            return std::string("Ganancia del micrófono ajustada a ")+std::to_string(gain)+" dB. Umbral de activación "+std::to_string(threshold)+"%; se aplica al reactivar el detector. Prueba YARVIS en reposo.";
        });
-    ESP_LOGI("JARVIS","v0.4 MCP tools registered: tiempo, noticias, volumen, futbol, ajustar_microfono");
+    ESP_LOGI("JARVIS","v0.5 MCP tools registered: tiempo, noticias, volumen, futbol, no_molestar, ajustar_microfono");
 }
 }

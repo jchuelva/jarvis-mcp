@@ -41,7 +41,7 @@ replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(s
             lens_state_ = 1;
         else if (std::strcmp(status, Lang::Strings::SPEAKING) == 0)
             lens_state_ = 2;
-        else if (std::strcmp(status, Lang::Strings::STANDBY) == 0)
+        else if (std::strcmp(status, Lang::Strings::STANDBY) == 0 || std::strcmp(status, "No molestar") == 0)
             lens_state_ = 0;
         JarvisRenderLens();
     }
@@ -93,6 +93,30 @@ private:
     }
 };""")
 
+# No molestar: daily local schedule, independent of cloud dialogue.
+shutil.copyfile(here/"jarvis_clock.h",root/"main/jarvis_clock.h")
+shutil.copyfile(here/"jarvis_dnd.h",root/"main/jarvis_dnd.h")
+ota=root/"main/ota.cc"
+replace(ota,'#include "ota.h"','#include "ota.h"\n#include "jarvis_clock.h"')
+replace(ota,'            settimeofday(&tv, NULL);','            // The upstream clock is offset to server-provided local time. Keep that\n            // display behavior and remember its offset so JARVIS can recover UTC.\n            jarvis_clock::begin_sync();\n            if (settimeofday(&tv, NULL) == 0) {\n                int offset = cJSON_IsNumber(timezone_offset) ? timezone_offset->valueint : 0;\n                jarvis_clock::finish_sync(offset);\n                ESP_LOGI(TAG, "JARVIS UTC clock synced (server offset %d min)", offset);\n            }')
+application=root/"main/application.cc"
+replace(application,'#include "application.h"','#include "application.h"\n#include "jarvis_dnd.h"')
+replace(application,'void Application::HandleWakeWordDetectedEvent() {','void Application::HandleWakeWordDetectedEvent() {\n    // Reject a detection that raced the quiet-hours boundary. No popup or cloud call.\n    if (jarvis_dnd::active()) {\n        audio_service_.EnableWakeWordDetection(false);\n        ESP_LOGI(TAG, "JARVIS_DND: ignored wake word during quiet hours");\n        return;\n    }')
+replace(application,'            audio_service_.EnableVoiceProcessing(false);\n            audio_service_.EnableWakeWordDetection(true);','            audio_service_.EnableVoiceProcessing(false);\n            audio_service_.EnableWakeWordDetection(!jarvis_dnd::active());')
+replace(application,'            display->SetStatus(Lang::Strings::STANDBY);\n            display->ClearChatMessages();','            display->SetStatus(jarvis_dnd::active() ? "No molestar" : Lang::Strings::STANDBY);\n            display->ClearChatMessages();')
+# Apply the predicate to both places where AFE wake detection is enabled during conversation.
+old='audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());'
+new='audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord() && !jarvis_dnd::active());'
+source=application.read_text(encoding="utf-8")
+if source.count(old)!=2: raise RuntimeError("Unexpected wake word enable sites")
+application.write_text(source.replace(old,new),encoding="utf-8")
+replace(application,'            display->UpdateStatusBar();\n\n            // Print debug info every 10 seconds','            display->UpdateStatusBar();\n\n            // Existing one-second main task tick: update only on a transition.\n            static bool quiet_initialized = false;\n            static bool quiet_previous = false;\n            bool quiet = jarvis_dnd::active();\n            if (!quiet_initialized || quiet != quiet_previous) {\n                quiet_initialized = true;\n                quiet_previous = quiet;\n                auto state = GetDeviceState();\n                if (quiet) {\n                    audio_service_.EnableWakeWordDetection(false);\n                } else if (state == kDeviceStateIdle) {\n                    audio_service_.EnableWakeWordDetection(true);\n                } else if (state == kDeviceStateListening) {\n                    ConfigureWakeWordForListening();\n                } else if (state == kDeviceStateSpeaking && listening_mode_ != kListeningModeRealtime) {\n                    audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());\n                }\n                if (state == kDeviceStateIdle) {\n                    display->SetStatus(quiet ? "No molestar" : Lang::Strings::STANDBY);\n                }\n                ESP_LOGI(TAG, "JARVIS_DND: quiet=%d", quiet);\n            }\n\n            // Print debug info every 10 seconds')
+# Keep the visible idle status and any wake re-enable paths consistent at boundaries.
+replace(application,'        display->SetStatus(Lang::Strings::STANDBY);\n        display->SetEmotion("neutral");','        display->SetStatus(jarvis_dnd::active() ? "No molestar" : Lang::Strings::STANDBY);\n        display->SetEmotion("neutral");')
+source=application.read_text(encoding="utf-8")
+old='audio_service_.EnableWakeWordDetection(true);'
+if source.count(old)!=3: raise RuntimeError("Unexpected unconditional wake enable sites")
+application.write_text(source.replace(old,'audio_service_.EnableWakeWordDetection(!jarvis_dnd::active());'),encoding="utf-8")
 service=root/"main/audio/audio_service.cc"
 replace(service,'                audio_engine_->Feed(std::move(data));','''                // Aggregate signal statistics only; never record or export microphone samples.
                 if (bits & AS_EVENT_WAKE_WORD_RUNNING) {
@@ -142,4 +166,4 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 }
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
-print("JARVIS v0.4 source overlay applied")
+print("JARVIS v0.5 source overlay applied")

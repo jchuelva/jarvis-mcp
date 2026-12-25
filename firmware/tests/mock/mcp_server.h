@@ -20,5 +20,5 @@ char* cJSON_GetStringValue(const cJSON*);
 using ReturnValue=std::variant<int,std::string>;
 enum T{kPropertyTypeString,kPropertyTypeInteger};
 struct Property{Property(const char*,T){} Property(const char*,T,int,int){} template<class V> V value() const{return V{};}};
-struct PropertyList{PropertyList(std::initializer_list<Property>){} Property operator[](const char*)const{return Property("",kPropertyTypeString);}};
+struct PropertyList{PropertyList()=default;PropertyList(std::initializer_list<Property>){} Property operator[](const char*)const{return Property("",kPropertyTypeString);}};
 struct McpServer{static McpServer& GetInstance(){static McpServer m;return m;}void AddTool(const char*,const char*,PropertyList,std::function<ReturnValue(const PropertyList&)>){}};
