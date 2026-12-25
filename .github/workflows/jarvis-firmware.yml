@@ -1,0 +1,52 @@
+name: JARVIS v0.1 firmware (Spotpear 1.28 BOX)
+on:
+  push:
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/jarvis-firmware.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: espressif/idf:v6.0.2
+    steps:
+      - name: Checkout JARVIS overlay
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Checkout exact upstream version
+        uses: actions/checkout@v4
+        with:
+          repository: 78/xiaozhi-esp32
+          ref: e8d8a4010788afd60f0c8aa3b2e3d0a7bb8f02e5
+          path: upstream
+          persist-credentials: false
+      - name: Apply source overlay
+        run: python3 firmware/apply.py upstream
+      - name: Build exact board
+        shell: bash
+        working-directory: upstream
+        run: |
+          set -e
+          source "$IDF_PATH/export.sh"
+          python scripts/build.py spotpear/sp-esp32-s3-1.28-box --name sp-esp32-s3-1.28-box --language es-ES --wake-word wn9_jarvis_tts
+      - name: Validate application image
+        shell: bash
+        run: |
+          set -e
+          mkdir -p output
+          python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); assert b[0]==0xe9 and len(b)<=0x3f0000, "Invalid or oversized ESP application"; print("Image bytes:", len(b))'
+          cp upstream/build/xiaozhi.bin output/jarvis_v0_1_app.bin
+          cp upstream/partitions/v2/16m.csv output/partitions-reference.csv
+          (cd output && sha256sum jarvis_v0_1_app.bin > SHA256.txt)
+      - name: Upload app-only test artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-spotpear-1.28-v0.1-app-only
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
