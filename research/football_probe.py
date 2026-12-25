@@ -18,9 +18,9 @@ base="https://site.api.espn.com/apis/site/v2/sports/soccer/"
 for u in [base+"esp.1/statistics", "https://site.web.api.espn.com/apis/site/v2/sports/soccer/esp.1/statistics",base+"esp.1/teams/243/schedule?season="+str(year),base+"all/teams/243/schedule?season="+str(year)]:
     try:
         d=json.loads(read(u)); print("ROOT KEYS",list(d),"season",d.get("season"))
-        for k in ("leaders","statistics","categories"):
+        for k in ("stats","leaders","statistics","categories"):
             if k in d:
-                print("LEADERS SCHEMA",k,json.dumps(d[k],ensure_ascii=False)[:4500])
+                print("LEADERS SCHEMA",k,json.dumps(d[k],ensure_ascii=False)[:9500])
         events=d.get("events",[])
         if events:
             completed=[e for e in events if (e.get("competitions") or [{}])[0].get("status",{}).get("type",{}).get("completed")]
@@ -37,3 +37,11 @@ for u in [base+"esp.1/statistics", "https://site.web.api.espn.com/apis/site/v2/s
                             print("SUMMARY",key,json.dumps(item,ensure_ascii=False)[:5500])
                 except Exception as e: print("SUMMARY ERROR",str(e))
     except Exception as e: print("ESPN ERROR",str(e))
+
+for p in ["esp.1/teams/243/statistics?season="+str(year),"esp.1/teams/243/roster?season="+str(year),"esp.1/teams/243/schedule?fixture=true","esp.1/teams/243/schedule?season="+str(year)+"&fixture=true"]:
+    try:
+        d=json.loads(read(base+p));print("ADDITIONAL",p,list(d),str(d.get("season")))
+        for k in ["stats","statistics","athletes","events"]:
+            if k in d:
+                item=d[k]; print("ADDITIONAL_SCHEMA",k,json.dumps(item,ensure_ascii=False)[:6000])
+    except Exception as e: print("ADDITIONAL_ERROR",p,str(e))
