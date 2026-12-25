@@ -15,8 +15,9 @@ def replace(path,old,new):
 shutil.copyfile(here/"jarvis_tools.h",board/"jarvis_tools.h")
 shutil.copyfile(here/"jarvis_football.h",board/"jarvis_football.h")
 shutil.copyfile(here/"jarvis_sports.h",board/"jarvis_sports.h")
+shutil.copyfile(here/"jarvis_battery.h",board/"jarvis_battery.h")
 subprocess.run([sys.executable,str(here/"make_lens.py"),str(board/"jarvis_lens_generated.h")],check=True)
-replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_lens_generated.h"\n#include <cstring>')
+replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_lens_generated.h"\n#include "jarvis_battery.h"\n#include <cstring>')
 replace(board/"sp-esp32-s3-1.28-box.cc",'#include "power_manager.h"','#include "power_manager.h"\n#include "jarvis_tools.h"')
 replace(board/"sp-esp32-s3-1.28-box.cc",'        InitializePowerManager();','        InitializePowerManager();\n        jarvis::RegisterTools();')
 # Only change the board's visual presentation, not its audio, touch, or power handling.
@@ -80,10 +81,22 @@ replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(s
     }
 
     void UpdateStatusBar(bool update_all = false) override {
-        // Keep battery/WiFi monitoring, but never render routine clock or icons.
+        // Keep the board's battery/WiFi monitoring, but display only the lens.
         SpiLcdDisplay::UpdateStatusBar(update_all);
         if (!setup_ui_called_) return;
+        int level=0;
+        bool charging=false, discharging=false;
+        const bool valid = Board::GetInstance().GetBatteryLevel(level, charging, discharging);
         DisplayLockGuard lock(this);
+        // Skip the initial all-icons tick while the ADC is filling its average.
+        if (!update_all && valid) {
+            int next = jarvis_battery::colour(battery_colour_, level, charging, discharging);
+            if (next != battery_colour_) {
+                battery_colour_ = next;
+                ESP_LOGI("JARVIS_LENS", "Battery %d%%, colour %d", level, next);
+                JarvisRenderLens();
+            }
+        }
         JarvisApplyVisibility();
     }
 
@@ -99,12 +112,13 @@ replace(board/"sp-esp32-s3-1.28-box.cc", """        lv_obj_set_style_pad_right(s
 private:
     int lens_state_ = 0;
     int rendered_state_ = -1;
+    int battery_colour_ = 0;
     std::atomic<bool> lens_only_{true};
 
     void JarvisApplyVisibility() {
         const bool clean = lens_only_.load();
-        // Keep the low-battery popup separate. Only reveal bars on provisioning
-        // or error/status screens; normal idle/listen/speak has no clock/text.
+        // Only reveal essential provisioning/error screens; no routine clock,
+        // icons or low-battery text in normal operation.
         for (auto* obj : {top_bar_, status_bar_, bottom_bar_, content_}) {
             if (!obj) continue;
             if (clean) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
@@ -116,8 +130,7 @@ private:
             if (emoji_box_) lv_obj_remove_flag(emoji_box_, LV_OBJ_FLAG_HIDDEN);
             if (emoji_image_) lv_obj_remove_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
         }
-        if (low_battery_popup_ && !lv_obj_has_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN))
-            lv_obj_move_foreground(low_battery_popup_);
+        if (low_battery_popup_) lv_obj_add_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
     }
 
     void JarvisDarkTheme() {
@@ -147,15 +160,69 @@ private:
             lv_obj_set_size(emoji_box_, jarvis_lens::size, jarvis_lens::size);
             lv_obj_center(emoji_box_);
         }
-        if (rendered_state_ != lens_state_) {
-            lv_image_set_src(emoji_image_, jarvis_lens::image(lens_state_));
-            rendered_state_ = lens_state_;
+        int frame = battery_colour_*3 + lens_state_;
+        if (rendered_state_ != frame) {
+            lv_image_set_src(emoji_image_, jarvis_lens::image(frame));
+            rendered_state_ = frame;
         }
         lv_image_set_scale(emoji_image_, lens_only_.load() ? 256 : 176);
         lv_obj_center(emoji_image_);
         lv_obj_remove_flag(emoji_image_, LV_OBJ_FLAG_HIDDEN);
     }
 };""")
+
+# The original periodic status updater called virtual SetStatus("HH:MM"),
+# which inadvertently switched our lens-only screen back to the stock bars.
+# Remove only this display clock; keep synchronization and DND untouched.
+display_core=root/"main/display/lvgl_display/lvgl_display.cc"
+replace(display_core, """    // Update time
+    if (app.GetDeviceState() == kDeviceStateIdle) {
+        if (last_status_update_time_ + std::chrono::seconds(10) <
+            std::chrono::system_clock::now()) {
+            // Set status to clock "HH:MM"
+            time_t now = time(NULL);
+            struct tm* tm = localtime(&now);
+            // Check if the we have already set the time
+            if (tm->tm_year >= 2025 - 1900) {
+                char time_str[16];
+                strftime(time_str, sizeof(time_str), "%H:%M", tm);
+                SetStatus(time_str);
+            } else {
+                ESP_LOGW(TAG, "System time is not set, tm_year: %d", tm->tm_year);
+            }
+        }
+    }
+""", """    // JARVIS lens-only screen: never replace the idle status by a clock.
+""")
+# Use one-shot low-battery sound rather than a visible popup. Avoid repeat
+# sounds if UpdateStatusBar runs every second, and respect quiet hours.
+replace(display_core, '#include "application.h"', '#include "application.h"\n#include "jarvis_dnd.h"')
+replace(display_core, """        // Check low battery popup only when clock tick event is triggered
+        // Because when initializing, the battery level is not ready yet.
+        if (low_battery_popup_ != nullptr && !update_all) {
+            if (strcmp(icon, MATERIAL_SYMBOLS_BATTERY_ANDROID_0) == 0 && discharging) {
+                if (lv_obj_has_flag(low_battery_popup_,
+                                    LV_OBJ_FLAG_HIDDEN)) {  // Show if low battery popup is hidden
+                    lv_obj_remove_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
+                    app.Schedule([&app]() { app.PlaySound(Lang::Sounds::OGG_LOW_BATTERY); });
+                }
+            } else {
+                // Hide the low battery popup when the battery is not empty
+                if (!lv_obj_has_flag(low_battery_popup_,
+                                     LV_OBJ_FLAG_HIDDEN)) {  // Hide if low battery popup is shown
+                    lv_obj_add_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
+                }
+            }
+        }""", """        // Lens colour is the visual low-battery indication.
+        // Keep the critical audible warning once, outside No molestar.
+        if (low_battery_popup_ != nullptr) lv_obj_add_flag(low_battery_popup_, LV_OBJ_FLAG_HIDDEN);
+        if (!update_all) {
+            static bool notified_empty=false;
+            const bool empty = battery_level <= 0 && discharging;
+            if (empty && !notified_empty && !jarvis_dnd::active())
+                app.Schedule([&app]() { app.PlaySound(Lang::Sounds::OGG_LOW_BATTERY); });
+            notified_empty = empty;
+        }""")
 
 # No molestar: daily local schedule, independent of cloud dialogue.
 shutil.copyfile(here/"jarvis_clock.h",root/"main/jarvis_clock.h")
@@ -230,4 +297,4 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 }
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
-print("JARVIS v0.7 source overlay applied")
+print("JARVIS v0.8 source overlay applied")

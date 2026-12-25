@@ -1,5 +1,5 @@
 """Original red optical lens graphic, generated for round 240px firmware UI.
-No image downloads or dependencies. Output LVGL RGB565, three states.
+No image downloads or dependencies. Output LVGL RGB565, three brightness states per battery colour.
 """
 from math import hypot, exp, sin, cos, atan2, pi
 from pathlib import Path
@@ -7,6 +7,7 @@ import struct, zlib, sys
 
 SIZE=224
 def pixel(x,y,state):
+    colour, state=divmod(state,3)
     dx=(x-(SIZE-1)/2)*176/SIZE; dy=(y-(SIZE-1)/2)*176/SIZE
     r=hypot(dx,dy); a=atan2(dy,dx)
     gain=(0.69,1.0,1.16)[state]
@@ -39,6 +40,14 @@ def pixel(x,y,state):
     red=(13+gain*(173*glow+38*halo+120*core)+27*ring+26*glass)
     green=(1.5+gain*(17*glow+205*core)+4*ring+9*glass)
     blue=(2+gain*(7*glow+44*core)+4*ring+10*glass)
+    # Keep the exact original red pixels for normal operation.
+    # Recolour only the illuminated interior, never the metal or black surround.
+    if colour==1:  # yellow, low battery
+        green=max(green,red*.87)
+        blue*=.78
+    elif colour==2:  # orange, critically low
+        green=max(green,red*.43)
+        blue*=.7
     return red,green,blue
 
 def rgb(x,y,state):
@@ -53,14 +62,14 @@ def bitmap(state):
             data.extend(struct.pack('<H',value))
     return bytes(data)
 
-def png(path):
+def png(path,state=1):
     # 240px preview exactly sized to the robot's visible display.
     w=240; y0=(w-SIZE)//2; rows=[]
     for y in range(w):
         row=bytearray([0])
         for x in range(w):
             if y0<=x<y0+SIZE and y0<=y<y0+SIZE:
-                row.extend(rgb(x-y0,y-y0,1))
+                row.extend(rgb(x-y0,y-y0,state))
             else: row.extend((0,0,0))
         rows.append(row)
     def chunk(name,data):
@@ -71,7 +80,7 @@ def generate(out):
     with out.open('w') as f:
         f.write('#pragma once\n#include <lvgl.h>\n#include <cstdint>\nnamespace jarvis_lens {\n')
         f.write(f'constexpr unsigned size={SIZE};\n')
-        for state in range(3):
+        for state in range(9):
             data=bitmap(state)
             f.write(f'alignas(4) static const uint8_t lens_{state}[] = {{\n')
             for offset in range(0,len(data),32):
@@ -89,12 +98,18 @@ def generate(out):
     return image;
 }
 inline const lv_image_dsc_t *image(int state) {
-    static const lv_image_dsc_t frames[]={descriptor(lens_0),descriptor(lens_1),descriptor(lens_2)};
-    return &frames[state >= 0 && state < 3 ? state : 0];
+    static const lv_image_dsc_t frames[]={descriptor(lens_0),descriptor(lens_1),descriptor(lens_2),
+        descriptor(lens_3),descriptor(lens_4),descriptor(lens_5),
+        descriptor(lens_6),descriptor(lens_7),descriptor(lens_8)};
+    return &frames[state >= 0 && state < 9 ? state : 0];
 }
 } // namespace jarvis_lens
 """)
 
 if __name__=='__main__':
     generate(Path(sys.argv[1]))
-    if len(sys.argv)>2: png(Path(sys.argv[2]))
+    if len(sys.argv)>2:
+        target=Path(sys.argv[2])
+        png(target)
+        png(target.with_name('JARVIS_lente_amarilla.png'),4)
+        png(target.with_name('JARVIS_lente_naranja.png'),7)
