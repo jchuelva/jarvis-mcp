@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.14: local MCP tools, no cloud process or credentials.
+// JARVIS v0.15: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -19,6 +19,8 @@
 #include "jarvis_player_stats.h"
 #include "jarvis_cinema.h"
 #include "jarvis_streaming.h"
+#include "jarvis_omdb.h"
+#include "jarvis_leisure.h"
 #include "jarvis_alarms.h"
 #include "jarvis_voice.h"
 
@@ -29,6 +31,7 @@ inline std::string get(const std::string& url, size_t max_bytes, bool partial=fa
     if (!http) throw std::runtime_error("No hay conexión disponible.");
     http->SetTimeout(3500);
     http->SetHeader("Accept-Encoding", "identity");
+    http->SetHeader("User-Agent", "CespedCompany-JARVIS-Personal/0.15");
     const auto deadline = esp_timer_get_time() + 6000000;
     if (!http->Open("GET", url)) throw std::runtime_error("No se pudo consultar la fuente.");
     if (http->GetStatusCode() != 200) {
@@ -111,6 +114,7 @@ inline std::string news(const std::string& area) {
 }
 
 inline void RegisterTools() {
+    omdb::provision();
     auto& mcp=McpServer::GetInstance();
     mcp.AddTool("self.jarvis.tiempo",
        "Consulta tiempo real y previsión de 3 días de Fuengirola o Sevilla. Usa esta herramienta para cualquier pregunta sobre el tiempo de esas ciudades, en vez de adivinar.",
@@ -218,17 +222,32 @@ inline void RegisterTools() {
         PropertyList({Property("id",kPropertyTypeInteger,1,10000000)}),
         [](const PropertyList& p)->ReturnValue {return streaming::tvmaze_cast(p["id"].value<int>());});
     mcp.AddTool("self.jarvis.imdb_buscar",
-        "Busca películas y series en IMDbAPI.dev por título, año o palabras. Para toda consulta de nota IMDb usa esta herramienta; recomienda películas con nota verificada, no inventes ni confundas versiones. Usa título original si el español no encuentra coincidencias.",
+        "Consulta OMDb por título original o traducido e ID IMDb; usa siempre para notas IMDb o recomendaciones. Si hay coincidencias múltiples consulta imdb_ficha por ID. No inventar notas, reparto ni catálogo.",
         PropertyList({Property("titulo",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return cinema::search(p["titulo"].value<std::string>());});
+        [](const PropertyList& p)->ReturnValue {return omdb::search(p["titulo"].value<std::string>());});
+    mcp.AddTool("self.jarvis.imdb_ficha",
+        "Ficha de película o serie según OMDb: título, nota IMDb, votos, actores, director; titulo permite ID IMDb tt... o título, anio=0 si desconocido. Usar antes de recomendar y citar nota IMDb. No confundir puntuación general con personal.",
+        PropertyList({Property("titulo",kPropertyTypeString),Property("anio",kPropertyTypeInteger,0,2100)}),
+        [](const PropertyList& p)->ReturnValue {return omdb::detail(p["titulo"].value<std::string>(),p["anio"].value<int>());});
     mcp.AddTool("self.jarvis.imdb_reparto",
-        "Consulta reparto y créditos IMDb usando identificador tt obtenido de imdb_buscar. Devuelve identificadores nm de intérpretes. No inventes IDs.",
+        "Consulta principales actores y director según OMDb usando identificador IMDb tt... previamente comprobado. No da filmografía completa ni IDs de actores.",
         PropertyList({Property("id",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return cinema::cast(p["id"].value<std::string>());});
-    mcp.AddTool("self.jarvis.imdb_filmografia",
-        "Consulta primeros trabajos publicados de una persona por ID nm previamente verificado mediante reparto. No inventar IDs ni asegurar que están ordenados por fecha si la fuente no lo demuestra.",
-        PropertyList({Property("id",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return cinema::filmography(p["id"].value<std::string>());});
+        [](const PropertyList& p)->ReturnValue {auto id=p["id"].value<std::string>();if(!cinema::valid_id(id,"tt")){throw std::runtime_error("ID IMDb de título no válido.");}return omdb::detail(id,0);});
+    mcp.AddTool("self.jarvis.perfil_cine",
+        "USA SIEMPRE ANTES de recomendar una película o serie para consultar gustos personales e historial. accion consultar, detalle vacío; recordar sólo si el usuario explícitamente pide guardar una preferencia. No guardar datos sensibles. Comprueba nota con imdb_ficha.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("detalle",kPropertyTypeString)}),
+        [](const PropertyList& p)->ReturnValue {return omdb::taste(p["accion"].value<std::string>(),p["detalle"].value<std::string>());});
+    mcp.AddTool("self.jarvis.omdb_estado",
+        "Comprueba si OMDb y el perfil están guardados sin mostrar credenciales.",
+        PropertyList(),[](const PropertyList&)->ReturnValue {return omdb::config_status();});
+    mcp.AddTool("self.jarvis.localidad",
+        "Memoria de ciudad indicada por el usuario. Consultar antes de planes locales, establecer cuando el usuario indica su ubicación nueva; no obtiene GPS, no afirma eventos locales reales sin fuente verificable. accion consultar y ciudad vacía o establecer y ciudad más país.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("ciudad",kPropertyTypeString)}),
+        [](const PropertyList& p)->ReturnValue {return omdb::city(p["accion"].value<std::string>(),p["ciudad"].value<std::string>());});
+    mcp.AddTool("self.jarvis.ocio_local",
+        "Consulta establecimientos REALES mapeados cerca de la ciudad guardada: musica (bares con música en directo), conciertos (salas), museos, exposiciones (galerías), karting, recuerdos, cine, bares, restaurantes. Si no hay ciudad llama localidad. OpenStreetMap no confirma eventos hoy, hora de actuación, apertura, disponibilidad ni precio; no inventar cartelera ni afirmar eventos actuales. No usar posición exacta.",
+        PropertyList({Property("categoria",kPropertyTypeString)}),
+        [](const PropertyList& p)->ReturnValue {return leisure::venues(p["categoria"].value<std::string>());});
     mcp.AddTool("self.jarvis.historial_cine",
         "Memoria local de películas o series vistas. Acción registrar únicamente si el usuario dice que la ha visto y quiere recordarla, listar para consultar recomendaciones y evitar repetir, buscar para título y año, borrar solo petición explícita. Para listar usa titulo vacío, año 0, tipo pelicula, nota 0. Año 0 desconocido, tipo pelicula o serie, nota personal 0 sin nota o 1-10. No registrar recomendaciones como vistas.",
         PropertyList({Property("accion",kPropertyTypeString),Property("titulo",kPropertyTypeString),Property("anio",kPropertyTypeInteger,0,2100),Property("tipo",kPropertyTypeString),Property("nota",kPropertyTypeInteger,0,10)}),
@@ -257,6 +276,6 @@ inline void RegisterTools() {
         PropertyList({Property("modo",kPropertyTypeInteger,2,3)}),
         [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::demo(v);return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne, no imites citas de películas."):std::string("Efecto de despedida temporal activado. Di despacio esta despedida original: Jc, mis sistemas pierden fuerza. Hasta que volvamos a encontrarnos. Es una actuación, no un apagado real.");});
     (void)jarvis_voice::mode(); // initialize NVS outside the audio output thread
-    ESP_LOGI("JARVIS","v0.14 MCP tools registered");
+    ESP_LOGI("JARVIS","v0.15 MCP tools registered");
 }
 }

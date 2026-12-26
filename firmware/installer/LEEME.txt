@@ -1,10 +1,37 @@
-JARVIS v0.14 - Cesped Company - VERSION DE PRUEBA
+JARVIS v0.15 - Cesped Company - VERSION DE PRUEBA
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.14.bat. Confirma S.
+Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.15.bat. Confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
 Conserva lente, colores de bateria, YARVIS, No molestar, tiempo, titulares, volumen,
 clasificacion y calendario F1, proximos partidos de Sevilla, Betis y Espana.
+
+Novedades v0.15:
+- OMDb: notas IMDb, fichas, reparto principal y directores. La fuente es
+  independiente de IMDb; no accede a tus listas ni proporciona filmografias.
+  No inventar notas, estrenos, disponibilidad o datos no devueltos.
+- Introduce tu clave OMDb gratuita UNA SOLA VEZ en el instalador local.
+  Se valida por HTTPS directamente con OMDb y se guarda en NVS al arrancar.
+  En futuras actualizaciones pulsa ENTER para conservarla. No se publica
+  la clave ni se envian tus datos a GitHub. Este dispositivo no cifra la
+  flash: alguien con acceso fisico podria extraerla. El instalador solo crea
+  un BIN temporal personalizado, valida su checksum y lo elimina al acabar.
+- Pregunta "Yarvis, esta configurado OMDb?" para confirmar el guardado NVS.
+  Si informa que no es persistente, no des por confirmada la configuracion.
+- Perfil de cine: opcional MIS_GUSTOS.txt local y ratings.csv de IMDb al lado
+  del instalador. Se importa un resumen de generos y valoraciones, no todo
+  el historial. No reemplaza ni sincroniza tu cuenta IMDb. El resumen se
+  conserva en NVS; las preferencias nuevas por voz se guardan por separado.
+  Durante recomendaciones, XiaoZhi recibe el resumen, no la clave ni el CSV.
+- Ciudad recordada: "Estoy en Fuengirola, Espana" o el lugar donde viajes.
+  Ocio local consulta establecimientos de OpenStreetMap mediante geocoding
+  Open-Meteo y Overpass. Musica en directo, salas de conciertos, museos,
+  exposiciones (galerias), karting, recuerdos, cines, bares, restaurantes.
+  Seleccion parcial; no confirma eventos actuales, horarios o entradas.
+  Se limita a una consulta por minuto y cache de 20 min. Puede fallar
+  por restricciones de fuente, ciudad ambigua o falta de establecimientos.
+  No hay GPS ni localizacion automatica. Agendas con fechas, Shazam,
+  filmografias completas y sincronizacion IMDb siguen pendientes.
 
 Novedades v0.14:
 - Estrenos semanales de plataformas. Di "Yarvis, que estrenos hay en Netflix
@@ -20,8 +47,7 @@ Novedades v0.14:
   ni claves. Si los datos tienen mas de 18 horas o no cubren la semana, se
   informa de la falta de datos, no se inventan estrenos.
 - Ficha y reparto de series segun TVmaze como alternativa. Su nota NO es IMDb.
-  IMDbAPI.dev no responde en las pruebas; la puntuacion IMDb y filmografia
-  de peliculas siguen pendientes de una fuente operativa.
+  IMDbAPI.dev fue sustituido por OMDb en v0.15; filmografia completa pendiente.
 
 Conserva las mejoras anteriores:
 - Cierre local por silencio: unos 8 segundos sin voz cuando espera respuesta.
@@ -42,8 +68,7 @@ Conserva las mejoras anteriores:
   puerta, amarillas y rojas; casa/fuera, enfrentamientos y pronostico estadistico
   orientativo (no calibrado, no incluye alineaciones o lesiones).
 - Goleadores y estadisticas individuales publicadas por ESPN por equipo.
-- IMDb: la consulta comunitaria anterior se conserva como alternativa sin
-  garantia; la fuente no responde en las pruebas. No inventar puntuaciones.
+- IMDb: OMDb gratuito (clave personal), nueva fuente en v0.15. No inventar puntuaciones.
 - Historial local: "recuerda que he visto esta pelicula", "que series he visto",
   "recomiendame una que no haya visto". Guardado explicito, hasta 3072 bytes.
 - "Pon un temporizador de tres minutos", "pon una alarma diaria a las ocho",
@@ -52,7 +77,7 @@ Conserva las mejoras anteriores:
   Requiere robot encendido; reloj sincronizado para alarma; temporizadores
   se pierden al reiniciar. Avisos solicitados suenan incluso en No molestar.
   No usar como unico despertador hasta comprobarlo fisicamente.
-- Dependencias externas: Football-Data.co.uk, ESPN, IMDbAPI.dev. Las fuentes
+- Dependencias externas: Football-Data.co.uk, ESPN, OMDb, TVmaze, Decine21 y Overpass. Las fuentes
   pueden fallar, limitar uso o no tener datos; no inventar resultados.
 
 Pendientes: alineaciones probables, microSD, Google Calendar, domotica,
