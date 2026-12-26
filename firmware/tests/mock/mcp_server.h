@@ -13,6 +13,8 @@ cJSON* cJSON_GetArrayItem(const cJSON*,int);
 int cJSON_GetArraySize(const cJSON*);
 int cJSON_IsArray(const cJSON*);
 int cJSON_IsObject(const cJSON*);
+int cJSON_IsNumber(const cJSON*);
+double cJSON_GetNumberValue(const cJSON*);
 int cJSON_IsString(const cJSON*);
 int cJSON_IsTrue(const cJSON*);
 char* cJSON_GetStringValue(const cJSON*);

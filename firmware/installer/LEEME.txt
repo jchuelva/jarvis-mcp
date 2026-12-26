@@ -1,19 +1,34 @@
-JARVIS v0.9 - Cesped Company
+JARVIS v0.10 - Cesped Company - VERSION DE PRUEBA
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) antes de ejecutar INSTALAR_JARVIS_v0.9.bat y confirma S.
+Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.10.bat. Confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
-Lente roja sin reloj ni iconos; naranja al 25%, amarillo al 10% de bateria.
-El brillo sigue variando al escuchar y hablar. Al cargar vuelve a rojo.
-Conserva YARVIS, modo No molestar (23:00 a 08:00 por defecto),
-tiempo, titulares, volumen, ajuste de microfono y calendarios de Sevilla, Betis y Espana.
+Conserva lente, colores de bateria, YARVIS, No molestar, tiempo, titulares, volumen,
+clasificacion y calendario F1, proximos partidos de Sevilla, Betis y Espana.
 
-Nuevas consultas (Internet por Wi-Fi, no requiere otro ordenador):
-- En que puesto va el Sevilla? Cuantos puntos tiene el Betis? Clasificacion de Primera Division.
-- Como va el mundial de Formula 1? Cuantos puntos tiene Alonso?
-- Clasificacion de constructores de Formula 1.
-- Cuando es la proxima carrera? Calendario de Formula 1 de 2027.
-LaLiga: ESPN. F1: Jolpica F1. Si la fuente no tiene datos de la temporada, no inventar.
-Horarios publicados de la carrera principal en hora peninsular espanola.
-La voz se conserva. Cine, microSD y el calendario general de LaLiga siguen pendientes.
-En caso de error comparte el registro antes de repetir la escritura.
+Novedades:
+- Voz grave local por defecto. Di "pon tu voz natural" o "activa la voz grave".
+  Es un filtro experimental, no clonacion ni cambio de acento.
+- "Imita la desconexion de HAL" (tono descendente, despedida original, no apaga).
+  "Pon voz oscura como Darth Vader" (efecto de voz temporal, sin audio de peliculas).
+- Liga: resultados, medias y ranking de goles, corners, faltas, tiros, tiros a
+  puerta, amarillas y rojas; casa/fuera, enfrentamientos y pronostico estadistico
+  orientativo (no calibrado, no incluye alineaciones o lesiones).
+- Goleadores y estadisticas individuales publicadas por ESPN por equipo.
+- IMDb: busca titulos y puntuaciones, consulta reparto y filmografia por ID
+  comprobado; usa IMDbAPI.dev, servicio comunitario gratuito externo.
+- Historial local: "recuerda que he visto esta pelicula", "que series he visto",
+  "recomiendame una que no haya visto". Guardado explicito, hasta 3072 bytes.
+- "Pon un temporizador de tres minutos", "pon una alarma diaria a las ocho",
+  "que alarmas tengo", "cancela el temporizador 1". Cuatro temporizadores en RAM,
+  una alarma persistente. Tres avisos acusticos separados 4 segundos.
+  Requiere robot encendido; reloj sincronizado para alarma; temporizadores
+  se pierden al reiniciar. Avisos solicitados suenan incluso en No molestar.
+  No usar como unico despertador hasta comprobarlo fisicamente.
+- Dependencias externas: Football-Data.co.uk, ESPN, IMDbAPI.dev. Las fuentes
+  pueden fallar, limitar uso o no tener datos; no inventar resultados.
+
+Pendientes: alineaciones probables, microSD, Google Calendar, domotica,
+voz clonada, cobertura completa de fuentes. No requiere ordenador encendido.
+Algunas herramientas MCP dependen de que XiaoZhi las invoque correctamente.
+En caso de error comparte el registro antes de volver a escribir.
