@@ -130,7 +130,8 @@ inline std::string tvmaze_cast(int id){
     if(!cJSON_IsArray(root))throw std::runtime_error("Reparto no disponible en TVmaze.");
     std::string out="Reparto según TVmaze (tvmaze.com, CC BY-SA 4.0), no IMDb. ";int n=0;
     for(int i=0;i<cJSON_GetArraySize(root)&&n<15;++i){auto row=at(root,i);auto actor=cinema::clean(val(obj(row,"person"),"name"));auto character=cinema::clean(val(obj(row,"character"),"name"));if(actor.empty())continue;out+=actor+(character.empty()?"":" ("+character+")")+"; ";++n;}
-    if(!n)throw std::runtime_error("TVmaze no tiene reparto publicado.");return out;
+    if(!n) { throw std::runtime_error("TVmaze no tiene reparto publicado."); }
+    return out;
 }
 } // namespace streaming
 } // namespace jarvis

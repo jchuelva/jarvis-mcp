@@ -257,6 +257,6 @@ inline void RegisterTools() {
         PropertyList({Property("modo",kPropertyTypeInteger,2,3)}),
         [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::demo(v);return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne, no imites citas de películas."):std::string("Efecto de despedida temporal activado. Di despacio esta despedida original: Jc, mis sistemas pierden fuerza. Hasta que volvamos a encontrarnos. Es una actuación, no un apagado real.");});
     (void)jarvis_voice::mode(); // initialize NVS outside the audio output thread
-    ESP_LOGI("JARVIS","v0.13 MCP tools registered");
+    ESP_LOGI("JARVIS","v0.14 MCP tools registered");
 }
 }
