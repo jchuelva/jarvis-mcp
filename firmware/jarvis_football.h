@@ -176,6 +176,85 @@ inline std::string query(const std::string& teamid,bool liga,int64_t now){
     if(liga)return root+"esp.1/scoreboard?dates="+date_text(now,true,false)+"-"+date_text(now+14LL*86400,true,false);
     return root+"all/teams/"+teamid+"/schedule?fixture=true&lang=es&region=es";
 }
+inline std::string club_key(std::string s){
+    for(auto x:std::vector<std::pair<std::string,std::string>>{{"á","a"},{"é","e"},{"í","i"},{"ó","o"},{"ú","u"},{"ñ","n"},{"Á","a"},{"É","e"},{"Í","i"},{"Ó","o"},{"Ú","u"},{"Ñ","n"},{"ü","u"},{"Ü","u"}}){
+        size_t p=0;while((p=s.find(x.first,p))!=std::string::npos){s.replace(p,x.first.size(),x.second);p+=x.second.size();}
+    }
+    std::string out;for(unsigned char c:s)if(std::isalnum(c))out+=static_cast<char>(std::tolower(c));
+    if(out=="barca"||out=="fcbarcelona")return "barcelona";
+    if(out=="atleti"||out=="atletico"||out=="atleticomadrid")return "atleticodemadrid";
+    if(out.size()>4&&(out.substr(out.size()-2)=="fc"||out.substr(out.size()-2)=="cf"))out.resize(out.size()-2);
+    return out;
+}
+inline std::string cached_calendar(const std::string& team,bool all,int64_t now){
+    auto http=Board::GetInstance().GetNetwork()->CreateHttp(3);
+    if(!http)throw std::runtime_error("No hay conexión disponible.");
+    http->SetTimeout(3500);http->SetHeader("Accept-Encoding","identity");
+    auto deadline=esp_timer_get_time()+12000000;
+    if(!http->Open("GET","https://raw.githubusercontent.com/jchuelva/jarvis-mcp/main/data/laliga.json"))
+        throw std::runtime_error("Calendario general no disponible.");
+    std::string header,id,target=team;Events reader;bool verified=false;
+    std::vector<Fixture> fixtures;
+    try{
+        if(http->GetStatusCode()!=200)throw std::runtime_error("Calendario general no disponible.");
+        char b[1024];size_t total=0;
+        while(!reader.done()&&total<100000&&esp_timer_get_time()<deadline){
+            int n=http->Read(b,sizeof(b));if(n<=0)break;
+            total+=n;
+            for(int i=0;i<n&&!reader.done();++i){
+                char ch=b[i];
+                if(!verified){
+                    if(header.size()>=8192)throw std::runtime_error("Cabecera de calendario inválida.");
+                    header+=ch;
+                    const std::string key=",\"events\":[";
+                    if(header.size()>=key.size()&&header.compare(header.size()-key.size(),key.size(),key)==0){
+                        auto json=header.substr(0,header.size()-key.size())+"}";
+                        std::unique_ptr<cJSON,decltype(&cJSON_Delete)> p(cJSON_Parse(json.c_str()),cJSON_Delete);
+                        if(!p||!cJSON_IsTrue(obj(p.get(),"complete"))||
+                           cJSON_GetNumberValue(obj(p.get(),"schema"))!=1)
+                            throw std::runtime_error("Calendario no verificado.");
+                        auto gen=obj(p.get(),"generated_at");
+                        if(!cJSON_IsNumber(gen)||cJSON_GetNumberValue(gen)>now+300||cJSON_GetNumberValue(gen)<now-12*3600)
+                            throw std::runtime_error("Calendario desactualizado. No inventes el próximo partido.");
+                        auto teams=obj(p.get(),"teams");
+                        if(cJSON_GetArraySize(teams)!=20)throw std::runtime_error("Calendario incompleto.");
+                        if(!all){
+                            auto wanted=club_key(team);
+                            for(int j=0;j<cJSON_GetArraySize(teams);++j){
+                                auto t=at(teams,j);
+                                for(auto k:{"name","short","abbreviation"}){
+                                    auto v=val(t,k);
+                                    if(!v.empty()&&club_key(v)==wanted){
+                                        auto next=val(t,"id");if(!id.empty()&&id!=next)throw std::runtime_error("Nombre de equipo ambiguo.");
+                                        id=next;target=val(t,"name");
+                                    }
+                                }
+                            }
+                            if(id.empty())throw std::runtime_error("Equipo no localizado en Primera División.");
+                        }
+                        verified=true;header.clear();
+                    }
+                }
+                reader.feed(ch,[&](const std::string& raw){
+                    if(!verified)throw std::runtime_error("Calendario sin cabecera verificada.");
+                    Fixture f{};
+                    if(!read_fixture(raw,id,true,now,f))return;
+                    if(all&&f.when>now+14LL*86400)return;
+                    fixtures.push_back(std::move(f));
+                    std::sort(fixtures.begin(),fixtures.end(),[](auto& a,auto& b){return a.when<b.when;});
+                    if(fixtures.size()>(all?12U:5U))fixtures.pop_back();
+                });
+            }
+        }
+        if(!verified||!reader.done())throw std::runtime_error("Calendario incompleto.");
+    }catch(...){http->Close();throw;}
+    http->Close();
+    std::string result="Fuente: ESPN, calendarios de 20 clubes contrastados y actualizados en GitHub. Hora peninsular española. "+(all?std::string("Próximos partidos de LaLiga (14 días):"):target+" - próximos partidos de Primera División:")+"\n";
+    if(fixtures.empty())return result+"No hay partidos próximos publicados en el periodo consultado.";
+    for(auto& f:fixtures)result+=date_text(f.when,false,f.time_valid)+(f.time_valid?"":" (hora pendiente)")+": "+f.home+" - "+f.away+"\n";
+    return result;
+}
+
 } // namespace football_detail
 
 inline std::string football(const std::string& team){
@@ -185,9 +264,14 @@ inline std::string football(const std::string& team){
     else if(team=="Betis"||team=="Real Betis"||team=="betis"){id="244";target="Real Betis";}
     else if(team=="España"||team=="Espana"||team=="Selección española"||team=="seleccion"){id="164";target="España";}
     else if(team=="LaLiga"||team=="Liga"||team=="liga"){liga=true;target="LaLiga";}
-    else throw std::runtime_error("Elige Sevilla, Betis, España o LaLiga.");
+    else target=team;
     int64_t now=jarvis_clock::utc_now();
     if(now<1735689600LL)throw std::runtime_error("El reloj del robot aún no está sincronizado.");
+    if(!liga&&id.empty())return cached_calendar(team,false,now);
+    if(liga){
+        try{return cached_calendar(team,true,now);}
+        catch(const std::exception& e){ESP_LOGW("JARVIS_FUTBOL","Cache unavailable: %s",e.what());}
+    }
     std::vector<Fixture> fixtures;
     const size_t max_count=liga?12:5;
     auto merge=[&](std::vector<Fixture>& dest,Fixture f){

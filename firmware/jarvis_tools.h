@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.10: local MCP tools, no cloud process or credentials.
+// JARVIS v0.11: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -129,7 +129,7 @@ inline void RegisterTools() {
            c->SetOutputVolume(v);return v;
        });
     mcp.AddTool("self.jarvis.futbol",
-       "Consulta próximos partidos y horarios publicados por ESPN del Sevilla FC, Real Betis o selección masculina de España (todas las competiciones disponibles) o los próximos 14 días de LaLiga. Usa siempre para preguntas de cuándo juega, próximo partido o jornada. Valores: Sevilla, Betis, España, LaLiga. No inventes horarios cuando la fuente indique pendiente.",
+       "Consulta próximos partidos de cualquier equipo de Primera División, la selección española o el calendario de LaLiga (14 días); Sevilla y Betis incluyen otras competiciones. Usa siempre para preguntas de cuándo juega, próximo partido o jornada. Valores: LaLiga para el calendario general, España para selección o el nombre de cualquier equipo de Primera División. Para primer partido de Liga usa LaLiga. No inventes horarios cuando la fuente indique pendiente.",
        PropertyList({Property("equipo",kPropertyTypeString)}),
        [](const PropertyList& p)->ReturnValue {return football(p["equipo"].value<std::string>());});
     mcp.AddTool("self.jarvis.clasificacion_liga",
@@ -244,6 +244,6 @@ inline void RegisterTools() {
         PropertyList({Property("modo",kPropertyTypeInteger,2,3)}),
         [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::demo(v);return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne, no imites citas de películas."):std::string("Descenso de tono temporal activado. Di despacio esta despedida original: Jc, mis sistemas pierden fuerza. Hasta que volvamos a encontrarnos. Es una actuación, no un apagado real.");});
     (void)jarvis_voice::mode(); // initialize NVS outside the audio output thread
-    ESP_LOGI("JARVIS","v0.10 MCP tools registered");
+    ESP_LOGI("JARVIS","v0.11 MCP tools registered");
 }
 }

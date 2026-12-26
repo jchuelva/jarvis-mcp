@@ -1,0 +1,40 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+title Cesped Company - Instalador JARVIS v0.11
+echo.
+echo JARVIS v0.11 - Spotpear ESP32-S3 1.28 BOX
+echo Solo se escribira la aplicacion en 0x20000.
+echo Cierra antes el monitor serie de PowerShell.
+echo.
+set "APP=%~dp0jarvis_v0_11_app.bin"
+set "BACKUP=C:\BALL\firmware_backup.bin"
+set "PART=%TEMP%\jarvis_partition_%RANDOM%.bin"
+python -c "import pathlib,hashlib,sys; a=pathlib.Path(sys.argv[1]); b=pathlib.Path(sys.argv[2]); assert a.is_file() and b.is_file(), 'Falta la aplicacion o la copia de seguridad'; data=a.read_bytes(); assert 0<len(data)<=0x3f0000 and data[0]==0xe9; assert hashlib.sha256(data).hexdigest()=='__SHA256__', 'Firmware incorrecto'; assert b.stat().st_size==16777216,'Copia incompleta'; print('Firmware y copia de seguridad: OK')" "%APP%" "%BACKUP%"
+if errorlevel 1 goto error
+python -m esptool --port COM3 read-flash 0x8000 0x1000 "%PART%"
+if errorlevel 1 goto error
+python -c "import pathlib,struct,sys; b=pathlib.Path(sys.argv[1]).read_bytes(); p=pathlib.Path(sys.argv[2]).read_bytes(); assert len(p)==4096 and p==b[0x8000:0x9000], 'Tabla distinta de la copia'; es=[struct.unpack_from('<HBBII16sI',p,i) for i in range(0,4096,32)]; assert any(e[0]==0x50aa and e[1]==0 and e[2]==16 and e[3]==0x20000 and e[4]==0x3f0000 and e[5].rstrip(bytes([0]))==b'ota_0' for e in es), 'Particion incompatible'; print('Particion ota_0: OK')" "%BACKUP%" "%PART%"
+if errorlevel 1 goto error
+del "%PART%" 2>nul
+echo.
+choice /C SN /N /M "Instalar JARVIS v0.11 en COM3? [S/N] "
+if errorlevel 2 goto cancel
+if not errorlevel 1 goto error
+python -m esptool --port COM3 --baud 460800 write-flash 0x20000 "%APP%"
+if errorlevel 1 goto error
+echo.
+echo Instalacion terminada. Comprueba que el robot arranca.
+echo Comprueba lente roja sin iconos, YARVIS y modo No molestar.
+pause
+exit /b 0
+:error
+if exist "%PART%" del "%PART%" 2>nul
+echo.
+echo ERROR. No repitas la escritura sin revisar los mensajes.
+pause
+exit /b 1
+:cancel
+echo Instalacion cancelada.
+pause
+exit /b 0
