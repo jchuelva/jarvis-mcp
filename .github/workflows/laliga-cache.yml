@@ -1,0 +1,30 @@
+name: Update public LaLiga calendar
+on:
+  push:
+    paths:
+      - 'scripts/update_laliga.py'
+      - '.github/workflows/laliga-cache.yml'
+  schedule:
+    - cron: '21 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: laliga-cache
+  cancel-in-progress: false
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/update_laliga.py
+      - name: Save verified public data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/laliga.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh verified public LaLiga calendar"
+          git pull --rebase
+          git push
