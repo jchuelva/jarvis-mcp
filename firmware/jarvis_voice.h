@@ -49,7 +49,7 @@ struct Filter {
             low_q8+=(input-low_q8)*alpha/256;
             int32_t mixed=(static_cast<int32_t>(x)*(256-blend)+(low_q8/256)*blend)/256;
             mixed=mixed*gain/256;
-            x=static_cast<int16_t>(std::clamp(mixed,-32768,32767));
+            x=static_cast<int16_t>(std::clamp<int32_t>(mixed,-32768,32767));
         }
     }
 };
