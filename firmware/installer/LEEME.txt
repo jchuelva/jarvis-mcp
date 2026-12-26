@@ -1,10 +1,23 @@
-JARVIS v0.15 - Cesped Company - VERSION DE PRUEBA
+JARVIS v0.15.1 - Cesped Company - VERSION DE PRUEBA
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.15.bat. Confirma S.
+Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.15.1.bat. Confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
 Conserva lente, colores de bateria, YARVIS, No molestar, tiempo, titulares, volumen,
 clasificacion y calendario F1, proximos partidos de Sevilla, Betis y Espana.
+
+Correccion v0.15.1:
+- Se agrupan las 34 herramientas JARVIS en 18 con acciones distintas.
+  XiaoZhi puede limitar el numero de herramientas a 32; la v0.15 excedia
+  ese limite con las herramientas del sistema. Se conserva la funcionalidad
+  existente y se priorizan las consultas OMDb, perfil y peliculas.
+- El instalador normal NO vuelve a pedir clave o datos; conserva NVS y
+  recupera el bloque de configuracion V0.15 cuando esta presente, sin
+  mostrar los valores ni subirlos. Solo se escribe la aplicacion.
+- Usa CONFIGURAR_OMDB.bat unicamente si el robot indica que no tiene clave.
+  Pregunta "Yarvis, comprueba el estado de OMDb" tras reiniciar.
+- Registro MCP: inventario visible y total, llamadas por nombre.
+  La aceptacion final por el servidor y la prueba fisica quedan pendientes.
 
 Novedades v0.15:
 - OMDb: notas IMDb, fichas, reparto principal y directores. La fuente es

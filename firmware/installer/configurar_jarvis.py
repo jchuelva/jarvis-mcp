@@ -90,33 +90,47 @@ def verify_partition(backup,actual):
     es=[struct.unpack_from('<HBBII16sI',actual,i) for i in range(0,len(actual),32)]
     if not any(e[0]==0x50aa and e[1]==0 and e[2]==16 and e[3]==0x20000 and e[4]==MAX_APP and e[5].rstrip(b'\0')==b'ota_0' for e in es):
         raise ValueError('Particion ota_0 incorrecta.')
-def install(port):
-    app=HERE/'jarvis_v0_15_app.bin';backup=pathlib.Path(r'C:\BALL\firmware_backup.bin')
+def recover_slot(data):
+    # Old V0.15 seed lives at the already-verified fixed flash offset.
+    # Return only locally; do not print or transmit its contents.
+    if len(data)!=SLOT_SIZE or not data.startswith(START) or not data.endswith(END):
+        return '', ''
+    try:
+        key=data[24:24+KEY_CAP].split(b'\0',1)[0].decode('ascii')
+        profile=data[24+KEY_CAP:24+KEY_CAP+PROFILE_CAP].split(b'\0',1)[0].decode('utf-8')
+        if key:validate_key(key)
+        return key,profile
+    except (ValueError,UnicodeError):
+        return '', ''
+def install(port,configure=False):
+    app=HERE/'jarvis_v0_15_1_app.bin';backup=pathlib.Path(r'C:\BALL\firmware_backup.bin')
     b=app.read_bytes();expected=(HERE/'SHA256.txt').read_text(encoding='ascii').split()[0]
     if hashlib.sha256(b).hexdigest()!=expected:raise ValueError('SHA256 del firmware incorrecto.')
     layout(b)
     if not backup.is_file() or backup.stat().st_size!=0x1000000:raise ValueError('Falta la copia de seguridad completa C:\\BALL\\firmware_backup.bin.')
-    print('JARVIS v0.15 - Cesped Company')
-    print('Si ya guardaste tu clave OMDb, pulsa ENTER. Solo hace falta introducirla una vez.')
-    key=getpass.getpass('Clave OMDb (no se muestra): ').strip()
-    if key:
-        validate_key(key)
-        print('Validando la clave directamente con OMDb...')
-        if not verify_key_online(key):
-            raise ValueError('OMDb no confirma la clave o no hay conexion. No se ha escrito el robot.')
-        print('Clave OMDb validada.')
-    # Sidecar contains only the user's preferences. Optional user-owned CSV.
-    profile=''
-    taste=HERE/'MIS_GUSTOS.txt'
-    if taste.is_file():profile=taste.read_text(encoding='utf-8-sig').strip()
-    csvpath=HERE/'ratings.csv'
-    if csvpath.is_file():
-        imported=profile_from_csv(csvpath)
-        # Prioritize the imported ratings if the total exceeds capacity.
-        if imported:profile=imported+('\n'+profile if profile else '')
-        print('Preferencias de IMDb importadas localmente (resumen).')
-    if profile:print('Perfil de gustos preparado sin subir el CSV a internet.')
-    updated=patch(b,key,profile)
+    print('JARVIS v0.15.1 - Cesped Company - correccion MCP')
+    key='';profile=''
+    if configure:
+        print('Solo necesitas configurar OMDb si la clave no estaba guardada.')
+        # Accept the key itself or the exact OMDb email header copied locally.
+        raw=getpass.getpass('Clave OMDb (no se muestra): ').strip()
+        match=re.fullmatch(r'(?i)Here is your key:\s*([A-Za-z0-9]{1,32})',raw)
+        key=match.group(1) if match else raw
+        if key:
+            validate_key(key)
+            print('Validando la clave directamente con OMDb...')
+            if not verify_key_online(key):
+                raise ValueError('OMDb no confirma la clave o no hay conexion. No se ha escrito el robot.')
+            print('Clave OMDb validada.')
+        taste=HERE/'MIS_GUSTOS.txt'
+        if taste.is_file():profile=taste.read_text(encoding='utf-8-sig').strip()
+        csvpath=HERE/'ratings.csv'
+        if csvpath.is_file():
+            imported=profile_from_csv(csvpath)
+            if imported:profile=imported+('\n'+profile if profile else '')
+            print('Preferencias de IMDb importadas localmente (resumen).')
+    else:
+        print('Actualizacion sin volver a pedir clave ni datos. Se conserva NVS.')
     print('Firmware verificado. Solo se escribira 0x20000. Wi-Fi y datos NVS se conservan.')
     if input('Conectar JARVIS en '+port+' e instalar? [S/N] ').strip().lower()!='s':
         print('Cancelado.');return
@@ -128,6 +142,13 @@ def install(port):
             raise ValueError('Seguridad de la placa diferente de la comprobada. No se escribe.')
         esptool(port,'read-flash','0x8000','0x1000',part)
         verify_partition(backup.read_bytes(),part.read_bytes())
+        # Recover an original V0.15 seed if this board still has it, so even
+        # a key that failed to persist can be carried to the correction.
+        old=tmp/'previous_config.bin'
+        esptool(port,'read-flash','0x131d70',str(SLOT_SIZE),old)
+        oldkey,oldprofile=recover_slot(old.read_bytes())
+        updated=patch(b,key or oldkey,profile or oldprofile)
+        print('Configuracion anterior conservada localmente cuando se encontraba en la imagen.')
         target=tmp/'jarvis_local.bin'
         target.write_bytes(updated)
         # Use the flash-image header integrity check above; esptool verifies the write.
@@ -138,15 +159,17 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--port',default='COM3')
     parser.add_argument('--check-image',type=pathlib.Path,help='CI: confirma ranura y recalculo de hash con datos ficticios. No escribe hardware.')
+    parser.add_argument('--configurar',action='store_true',help='Solo si falta la clave o se quiere importar otro perfil.')
     a=parser.parse_args()
     if a.check_image:
         data=a.check_image.read_bytes()
         patched=patch(data,'TEST0000','Perfil ficticio de prueba.')
         assert b'TEST0000\x00' in patched
         assert b'Perfil ficticio de prueba.' in patched
+        off=data.index(SLOT); assert recover_slot(patched[off:off+SLOT_SIZE])==('TEST0000','Perfil ficticio de prueba.')
         print('Ranura reservada, parche de prueba y hash ESP32: OK.')
         return
-    install(a.port)
+    install(a.port,a.configurar)
 if __name__=='__main__':
     try:main()
     except Exception as e:

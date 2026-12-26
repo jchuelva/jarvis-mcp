@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import re
 root=Path(sys.argv[1]).resolve()
 here=Path(__file__).resolve().parent
 board=root/"main/boards/spotpear/sp-esp32-s3-1.28-box"
@@ -12,6 +13,12 @@ def replace(path,old,new):
     if s.count(old)!=1:
         raise RuntimeError(f"Unexpected base source: {path}, anchor {old!r}")
     path.write_text(s.replace(old,new,1),encoding="utf-8")
+# Board-specific tools must fit the XiaoZhi service's observed limit.
+custom = re.findall(r'(?m)^    mcp\.AddTool\("([^"]+)"', (here/"jarvis_tools.h").read_text())
+common = len(re.findall(r'(?m)^\s+AddTool\("', (root/"main/mcp_server.cc").read_text()))
+user_only = len(re.findall(r'(?m)^\s+AddUserOnlyTool\("', (root/"main/mcp_server.cc").read_text()))
+assert len(custom) == len(set(custom)) and len(custom)+common+user_only <= 30, (len(custom),common,user_only)
+print("MCP maximum inventory: custom",len(custom),"common",common,"user-only",user_only)
 shutil.copyfile(here/"jarvis_tools.h",board/"jarvis_tools.h")
 shutil.copyfile(here/"jarvis_football.h",board/"jarvis_football.h")
 shutil.copyfile(here/"jarvis_sports.h",board/"jarvis_sports.h")
@@ -312,6 +319,7 @@ print("JARVIS v0.10 source overlay applied")
 
 # Trace tool selection (names only; never log user arguments or conversations).
 mcp_source=root/"main/mcp_server.cc"
+replace(mcp_source,'    const int max_payload_size = 8000;', '    if (cursor.empty()) {\n        size_t visible=0;\n        for (auto tool : tools_) { if (!tool->user_only()) ++visible; }\n        ESP_LOGI("JARVIS_MCP", "Inventory visible=%u total=%u", static_cast<unsigned>(visible), static_cast<unsigned>(tools_.size()));\n    }\n    const int max_payload_size = 8000;')
 replace(mcp_source,'    auto tool_iter = std::find_if(tools_.begin(), tools_.end(),','    ESP_LOGI("JARVIS_MCP", "Call: %s", tool_name.c_str());\n    auto tool_iter = std::find_if(tools_.begin(), tools_.end(),')
 replace(mcp_source,'    if (next_cursor.empty()) {','    ESP_LOGI("JARVIS_MCP", "List page: bytes=%u next=%s", static_cast<unsigned>(json.size()), next_cursor.c_str());\n    if (next_cursor.empty()) {')
 

@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.15: local MCP tools, no cloud process or credentials.
+// JARVIS v0.15.1: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -116,6 +116,38 @@ inline std::string news(const std::string& area) {
 inline void RegisterTools() {
     omdb::provision();
     auto& mcp=McpServer::GetInstance();
+    mcp.AddTool("self.jarvis.imdb",
+        "Consulta REAL OMDb para notas IMDb, fichas, reparto y directores. accion estado: comprueba clave y perfil sin mostrar credenciales; buscar: título; ficha: título original o ID tt... y año; reparto: ID tt... confirmado. anio=0 si desconocido. Usa antes de recomendar; no inventes puntuaciones ni confundirlas con nota personal. Si hay varias coincidencias busca ficha por ID.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("titulo",kPropertyTypeString,std::string("")),Property("anio",kPropertyTypeInteger,0,0,2100)}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();auto t=p["titulo"].value<std::string>();int y=p["anio"].value<int>();
+            if(a=="estado"){return omdb::config_status();}
+            if(a=="buscar"){return omdb::search(t,y);}
+            if(a=="ficha"){return omdb::detail(t,y);}
+            if(a=="reparto"){if(!cinema::valid_id(t,"tt")){throw std::runtime_error("ID IMDb de título no válido.");}return omdb::detail(t,0);}
+            throw std::runtime_error("Acción: estado, buscar, ficha o reparto.");
+        });
+    mcp.AddTool("self.jarvis.perfil_cine",
+        "USA SIEMPRE ANTES de recomendar una película o serie para consultar gustos personales e historial. accion consultar, detalle vacío; recordar sólo si el usuario explícitamente pide guardar una preferencia. No guardar datos sensibles. Comprueba nota con imdb con accion ficha.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("detalle",kPropertyTypeString)}),
+        [](const PropertyList& p)->ReturnValue {return omdb::taste(p["accion"].value<std::string>(),p["detalle"].value<std::string>());});
+    mcp.AddTool("self.jarvis.historial_cine",
+        "Memoria local de películas o series vistas. Acción registrar únicamente si el usuario dice que la ha visto y quiere recordarla, listar para consultar recomendaciones y evitar repetir, buscar para título y año, borrar solo petición explícita. Para listar usa titulo vacío, año 0, tipo pelicula, nota 0. Año 0 desconocido, tipo pelicula o serie, nota personal 0 sin nota o 1-10. No registrar recomendaciones como vistas.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("titulo",kPropertyTypeString),Property("anio",kPropertyTypeInteger,0,2100),Property("tipo",kPropertyTypeString),Property("nota",kPropertyTypeInteger,0,10)}),
+        [](const PropertyList& p)->ReturnValue {return cinema::history(p["accion"].value<std::string>(),p["titulo"].value<std::string>(),p["anio"].value<int>(),p["tipo"].value<std::string>(),p["nota"].value<int>());});
+    mcp.AddTool("self.jarvis.estrenos_streaming",
+        "Consulta estrenos de Netflix, HBO Max, Disney+, Peacock, Prime Video y Apple TV+ esta semana o la siguiente. USA SIEMPRE por estrenos. plataforma: todas o nombre. tipo: todos, peliculas, series. semana: 0 esta semana (lunes a domingo de España), 1 próxima semana. Separa películas de agenda editorial española (selección parcial) de series TVmaze (internacional no confirma España; US solo EE. UU.). No inventes estrenos, puntuaciones ni disponibilidad. Si falta fuente dilo claramente.",
+        PropertyList({Property("plataforma",kPropertyTypeString),Property("tipo",kPropertyTypeString),Property("semana",kPropertyTypeInteger,0,1)}),
+        [](const PropertyList& p)->ReturnValue {return streaming::premieres(p["plataforma"].value<std::string>(),p["tipo"].value<std::string>(),p["semana"].value<int>());});
+    mcp.AddTool("self.jarvis.tvmaze",
+        "Alternativa para series de TVmaze, NO IMDb. accion ficha: titulo de serie; accion reparto: id numérico TVmaze obtenido previamente en ficha. No inventes IDs, notas IMDb ni disponibilidad.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("titulo",kPropertyTypeString,std::string("")),Property("id",kPropertyTypeInteger,0,0,10000000)}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();
+            if(a=="ficha"){return streaming::tvmaze_show(p["titulo"].value<std::string>());}
+            if(a=="reparto"){return streaming::tvmaze_cast(p["id"].value<int>());}
+            throw std::runtime_error("Acción: ficha o reparto.");
+        });
     mcp.AddTool("self.jarvis.tiempo",
        "Consulta tiempo real y previsión de 3 días de Fuengirola o Sevilla. Usa esta herramienta para cualquier pregunta sobre el tiempo de esas ciudades, en vez de adivinar.",
        PropertyList({Property("ciudad",kPropertyTypeString)}),
@@ -137,54 +169,51 @@ inline void RegisterTools() {
        "Consulta próximos partidos de cualquier equipo de Primera División, la selección española o el calendario de LaLiga (14 días); Sevilla y Betis incluyen otras competiciones. Usa siempre para preguntas de cuándo juega, próximo partido o jornada. Valores: LaLiga para el calendario general, España para selección o el nombre de cualquier equipo de Primera División. Para primer partido de Liga usa LaLiga. No inventes horarios cuando la fuente indique pendiente.",
        PropertyList({Property("equipo",kPropertyTypeString)}),
        [](const PropertyList& p)->ReturnValue {return football(p["equipo"].value<std::string>());});
-    mcp.AddTool("self.jarvis.clasificacion_liga",
-       "Consulta la tabla ACTUAL de Primera División española (LaLiga), posiciones de los 20 equipos, puntos y partidos jugados. Usa SIEMPRE para clasificación, puesto o puntos del Sevilla, Betis o cualquier equipo de Liga. Temporada 0 = actual; si se pide una pasada, usa año inicial (2025 para 2025/26).",
-       PropertyList({Property("temporada",kPropertyTypeInteger,0,2100)}),
-       [](const PropertyList& p)->ReturnValue {return sports_detail::league(p["temporada"].value<int>());});
-    mcp.AddTool("self.jarvis.liga_resultados",
-        "Resultados anteriores de la Primera División, fecha, marcador y estadísticas cuando se indica un equipo. Equipo todos para últimos resultados de la Liga, o nombre del club. Rival ninguno para cualquier rival o nombre para enfrentamientos directos de la temporada. Cantidad de 1 a 15, temporada 0 actual o año inicial.",
-        PropertyList({Property("equipo",kPropertyTypeString),Property("rival",kPropertyTypeString),Property("cantidad",kPropertyTypeInteger,1,15),Property("temporada",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {auto t=liga_detail::fetch(p["temporada"].value<int>());return liga_detail::results(t,p["equipo"].value<std::string>(),p["rival"].value<std::string>(),p["cantidad"].value<int>());});
-    mcp.AddTool("self.jarvis.liga_estadisticas",
-        "Estadísticas de un equipo de LaLiga: goles, córners, faltas cometidas y las del rival como indicador de recibidas, tiros totales, tiros a puerta, amarillas y rojas; totales, medias y partidos con dato. Ultimos 0 = toda temporada o 1-38 partidos; ámbito todos, casa, fuera. Temporada 0 actual.",
-        PropertyList({Property("equipo",kPropertyTypeString),Property("ultimos",kPropertyTypeInteger,0,38),Property("ambito",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {auto t=liga_detail::fetch(p["temporada"].value<int>());return liga_detail::source(t)+liga_detail::stats(t,t.find_team(p["equipo"].value<std::string>()),p["ultimos"].value<int>(),p["ambito"].value<std::string>());});
-    mcp.AddTool("self.jarvis.liga_ranking_estadistico",
-        "Ranking de equipos LaLiga por goles, corners, faltas_cometidas, faltas_recibidas (faltas del rival, indicador de recibidas por equipo), tiros, tiros_a_puerta, amarillas, rojas. Orden media o total. Últimos 0 toda temporada; ámbito todos, casa, fuera; temporada 0 actual. Siempre usa para quién tira o comete más por equipo, no por jugador.",
-        PropertyList({Property("metrica",kPropertyTypeString),Property("orden",kPropertyTypeString),Property("ultimos",kPropertyTypeInteger,0,38),Property("ambito",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {auto t=liga_detail::fetch(p["temporada"].value<int>());return liga_detail::ranking(t,p["metrica"].value<std::string>(),p["ultimos"].value<int>(),p["ambito"].value<std::string>(),p["orden"].value<std::string>());});
-    mcp.AddTool("self.jarvis.liga_pronostico",
-        "Pronóstico ORIENTATIVO estadístico local-visitante de Primera División usando resultados publicados, medias en casa/fuera, goles, tiros, córners, faltas y tarjetas. Modelo básico no calibrado, no es certeza ni recomendación de apuesta; no usa lesiones, cuotas ni alineaciones. Ultimos 0 toda temporada o muestra de últimos 1-38 partidos por ámbito, temporada 0 actual.",
-        PropertyList({Property("local",kPropertyTypeString),Property("visitante",kPropertyTypeString),Property("ultimos",kPropertyTypeInteger,0,38),Property("temporada",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {auto t=liga_detail::fetch(p["temporada"].value<int>());return liga_detail::forecast(t,t.find_team(p["local"].value<std::string>()),t.find_team(p["visitante"].value<std::string>()),p["ultimos"].value<int>());});
-    mcp.AddTool("self.jarvis.f1_clasificacion",
-       "Consulta clasificación y puntos del mundial de Fórmula 1, de pilotos o escuderías. Usa SIEMPRE para preguntas de posición, puntos, líder, Alonso, Sainz o campeonato F1. Tipo pilotos o constructores. Temporada 0 = año actual; o año explícito.",
-       PropertyList({Property("tipo",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
-       [](const PropertyList& p)->ReturnValue {
-           auto tipo=p["tipo"].value<std::string>();
-           if(tipo!="pilotos"&&tipo!="constructores")throw std::runtime_error("Tipo: pilotos o constructores.");
-           return sports_detail::f1_standings(p["temporada"].value<int>(),tipo=="constructores");
-       });
-    mcp.AddTool("self.jarvis.f1_calendario",
-       "Consulta fechas y horas publicadas de carreras de Fórmula 1, calendario de Grandes Premios o próxima carrera. Alcance proxima o calendario. Temporada 0 = actual; para próxima carrera busca la próxima temporada si ha finalizado la actual. Horario peninsular español.",
-       PropertyList({Property("alcance",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
-       [](const PropertyList& p)->ReturnValue {
-           auto a=p["alcance"].value<std::string>();
-           if(a!="proxima"&&a!="calendario")throw std::runtime_error("Alcance: proxima o calendario.");
-           return sports_detail::f1_calendar(p["temporada"].value<int>(),a=="proxima");
-       });
-    mcp.AddTool("self.jarvis.no_molestar_estado",
-       "Consulta el horario diario, estado y hora local del modo No molestar. No modifica nada.",
-       PropertyList(),
-       [](const PropertyList&)->ReturnValue {return jarvis_dnd::describe();});
-    mcp.AddTool("self.jarvis.no_molestar_horario",
-       "Cambia el horario diario del modo No molestar explícitamente solicitado por el usuario y lo habilita. Horas peninsulares españolas en HH:MM (por ejemplo 22:00 y 08:00). Si solo cambia una hora, usa mantener para la otra. Después guarda el cambio; no hace falta reiniciar.",
-       PropertyList({Property("inicio",kPropertyTypeString),Property("fin",kPropertyTypeString)}),
-       [](const PropertyList& p)->ReturnValue {return jarvis_dnd::configure(p["inicio"].value<std::string>(),p["fin"].value<std::string>());});
-    mcp.AddTool("self.jarvis.no_molestar_activar",
-       "Habilita (1) o deshabilita (0) el horario diario No molestar exclusivamente si el usuario lo solicita. Conserva las horas configuradas. No impide activar tocando la pantalla.",
-       PropertyList({Property("activar",kPropertyTypeInteger,0,1)}),
-       [](const PropertyList& p)->ReturnValue {return jarvis_dnd::enable(p["activar"].value<int>()==1);});
+    mcp.AddTool("self.jarvis.liga",
+        "Datos REALES de Primera División: accion clasificacion (tabla 20 equipos, puntos); resultados (equipo todos o club, rival ninguno o club, cantidad 1-15); estadisticas (equipo, últimos 0 toda temporada o 1-38, ambito todos/casa/fuera); ranking (metrica goles/corners/faltas_cometidas/faltas_recibidas/tiros/tiros_a_puerta/amarillas/rojas, orden media/total); pronostico (equipo LOCAL, rival VISITANTE). Pronóstico básico no calibrado, no consejo de apuesta, no alineaciones ni lesiones. Temporada 0 actual o año inicial. Usa siempre para datos y evita inventarlos.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,0,2100),
+            Property("equipo",kPropertyTypeString,std::string("todos")),Property("rival",kPropertyTypeString,std::string("ninguno")),
+            Property("cantidad",kPropertyTypeInteger,5,1,15),Property("ultimos",kPropertyTypeInteger,0,0,38),
+            Property("ambito",kPropertyTypeString,std::string("todos")),Property("metrica",kPropertyTypeString,std::string("goles")),Property("orden",kPropertyTypeString,std::string("media"))}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();int season=p["temporada"].value<int>();
+            if(a=="clasificacion"){return sports_detail::league(season);}
+            if(a!="resultados"&&a!="estadisticas"&&a!="ranking"&&a!="pronostico"){throw std::runtime_error("Acción de Liga no válida.");}
+            auto t=liga_detail::fetch(season);auto e=p["equipo"].value<std::string>();auto r=p["rival"].value<std::string>();int n=p["ultimos"].value<int>();auto amb=p["ambito"].value<std::string>();
+            if(a=="resultados"){return liga_detail::results(t,e,r,p["cantidad"].value<int>());}
+            if(a=="estadisticas"){return liga_detail::source(t)+liga_detail::stats(t,t.find_team(e),n,amb);}
+            if(a=="ranking"){return liga_detail::ranking(t,p["metrica"].value<std::string>(),n,amb,p["orden"].value<std::string>());}
+            return liga_detail::forecast(t,t.find_team(e),t.find_team(r),n);
+        });
+    mcp.AddTool("self.jarvis.jugadores",
+        "Datos individuales LaLiga de ESPN. accion goleadores: máximos goleadores de toda Primera; accion equipo: ranking de un club por metrica goles/asistencias/tiros/tiros_a_puerta/faltas_cometidas/faltas_recibidas. No confundir ranking de club y general. Temporada 0 actual.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,0,2100),
+            Property("equipo",kPropertyTypeString,std::string("")),Property("metrica",kPropertyTypeString,std::string("goles"))}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();int t=p["temporada"].value<int>();
+            if(a=="goleadores"){return players::scorers(t);}
+            if(a=="equipo"){return players::team_players(t,p["equipo"].value<std::string>(),p["metrica"].value<std::string>());}
+            throw std::runtime_error("Acción: goleadores o equipo.");
+        });
+    mcp.AddTool("self.jarvis.formula1",
+        "Calendario, próxima carrera, clasificación, posiciones y puntos de F1. accion pilotos, constructores, calendario o proxima. Temporada 0 actual; para proxima busca siguiente año si acabó la temporada. Horario España peninsular. No inventes datos.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,0,2100)}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();int t=p["temporada"].value<int>();
+            if(a=="pilotos"||a=="constructores"){return sports_detail::f1_standings(t,a=="constructores");}
+            if(a=="calendario"||a=="proxima"){return sports_detail::f1_calendar(t,a=="proxima");}
+            throw std::runtime_error("Acción F1 no válida.");
+        });
+    mcp.AddTool("self.jarvis.no_molestar",
+        "Modo No molestar. accion estado: consulta; horario: cambia horas HH:MM de España (inicio o fin mantener si no cambia) y activa; activar/desactivar: habilita o deshabilita sin cambiar horario. Sólo modificar si usuario lo pide. Tocar pantalla siempre permite activar.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("inicio",kPropertyTypeString,std::string("mantener")),Property("fin",kPropertyTypeString,std::string("mantener"))}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();
+            if(a=="estado"){return jarvis_dnd::describe();}
+            if(a=="horario"){return jarvis_dnd::configure(p["inicio"].value<std::string>(),p["fin"].value<std::string>());}
+            if(a=="activar"||a=="desactivar"){return jarvis_dnd::enable(a=="activar");}
+            throw std::runtime_error("Acción No molestar no válida.");
+        });
     mcp.AddTool("self.jarvis.ajustar_microfono",
        "Solo para una petición explícita de diagnóstico o ajuste del micrófono y del umbral de activación YARVIS. No usar para volumen del altavoz. Ganancia en dB: 6,12,18,24 o 30. Umbral WakeNet en porcentaje: 45 a 65; menor significa más sensible. Ajustes persistentes. El umbral entra en vigor al reactivar el detector.",
        PropertyList({Property("ganancia_db",kPropertyTypeInteger,6,30),Property("umbral",kPropertyTypeInteger,45,65)}),
@@ -201,45 +230,6 @@ inline void RegisterTools() {
            ESP_LOGI("JARVIS_MIC","Tuning requested: gain=%d dB threshold=%d%%",gain,threshold);
            return std::string("Ganancia del micrófono ajustada a ")+std::to_string(gain)+" dB. Umbral de activación "+std::to_string(threshold)+"%; se aplica al reactivar el detector. Prueba YARVIS en reposo.";
        });
-    mcp.AddTool("self.jarvis.goleadores",
-        "Consulta máximos goleadores de LaLiga por puntuación real de ESPN, temporada ACTUAL (0). No inventar goles.",
-        PropertyList({Property("temporada",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {return players::scorers(p["temporada"].value<int>());});
-    mcp.AddTool("self.jarvis.estadisticas_jugadores",
-        "Ranking individual por equipo de Primera División: goles, asistencias, tiros, tiros a puerta, faltas cometidas o faltas recibidas. Temporada 0 actual. No es ranking individual de toda la Liga.",
-        PropertyList({Property("equipo",kPropertyTypeString),Property("metrica",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {return players::team_players(p["temporada"].value<int>(),p["equipo"].value<std::string>(),p["metrica"].value<std::string>());});
-    mcp.AddTool("self.jarvis.estrenos_streaming",
-        "Consulta estrenos de Netflix, HBO Max, Disney+, Peacock, Prime Video y Apple TV+ esta semana o la siguiente. USA SIEMPRE por estrenos. plataforma: todas o nombre. tipo: todos, peliculas, series. semana: 0 esta semana (lunes a domingo de España), 1 próxima semana. Separa películas de agenda editorial española (selección parcial) de series TVmaze (internacional no confirma España; US solo EE. UU.). No inventes estrenos, puntuaciones ni disponibilidad. Si falta fuente dilo claramente.",
-        PropertyList({Property("plataforma",kPropertyTypeString),Property("tipo",kPropertyTypeString),Property("semana",kPropertyTypeInteger,0,1)}),
-        [](const PropertyList& p)->ReturnValue {return streaming::premieres(p["plataforma"].value<std::string>(),p["tipo"].value<std::string>(),p["semana"].value<int>());});
-    mcp.AddTool("self.jarvis.serie_ficha",
-        "Consulta una serie por título en TVmaze: año, géneros, estado, identificación IMDb si consta y puntuación de TVmaze (NO IMDb). Usar como alternativa para series cuando IMDb falla; no confundir notas ni afirmar disponibilidad.",
-        PropertyList({Property("titulo",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return streaming::tvmaze_show(p["titulo"].value<std::string>());});
-    mcp.AddTool("self.jarvis.serie_reparto",
-        "Consulta reparto y personajes según TVmaze, no IMDb. id es identificador numérico TVmaze obtenido previamente de serie_ficha, no inventar IDs.",
-        PropertyList({Property("id",kPropertyTypeInteger,1,10000000)}),
-        [](const PropertyList& p)->ReturnValue {return streaming::tvmaze_cast(p["id"].value<int>());});
-    mcp.AddTool("self.jarvis.imdb_buscar",
-        "Consulta OMDb por título original o traducido e ID IMDb; usa siempre para notas IMDb o recomendaciones. Si hay coincidencias múltiples consulta imdb_ficha por ID. No inventar notas, reparto ni catálogo.",
-        PropertyList({Property("titulo",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return omdb::search(p["titulo"].value<std::string>());});
-    mcp.AddTool("self.jarvis.imdb_ficha",
-        "Ficha de película o serie según OMDb: título, nota IMDb, votos, actores, director; titulo permite ID IMDb tt... o título, anio=0 si desconocido. Usar antes de recomendar y citar nota IMDb. No confundir puntuación general con personal.",
-        PropertyList({Property("titulo",kPropertyTypeString),Property("anio",kPropertyTypeInteger,0,2100)}),
-        [](const PropertyList& p)->ReturnValue {return omdb::detail(p["titulo"].value<std::string>(),p["anio"].value<int>());});
-    mcp.AddTool("self.jarvis.imdb_reparto",
-        "Consulta principales actores y director según OMDb usando identificador IMDb tt... previamente comprobado. No da filmografía completa ni IDs de actores.",
-        PropertyList({Property("id",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {auto id=p["id"].value<std::string>();if(!cinema::valid_id(id,"tt")){throw std::runtime_error("ID IMDb de título no válido.");}return omdb::detail(id,0);});
-    mcp.AddTool("self.jarvis.perfil_cine",
-        "USA SIEMPRE ANTES de recomendar una película o serie para consultar gustos personales e historial. accion consultar, detalle vacío; recordar sólo si el usuario explícitamente pide guardar una preferencia. No guardar datos sensibles. Comprueba nota con imdb_ficha.",
-        PropertyList({Property("accion",kPropertyTypeString),Property("detalle",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return omdb::taste(p["accion"].value<std::string>(),p["detalle"].value<std::string>());});
-    mcp.AddTool("self.jarvis.omdb_estado",
-        "Comprueba si OMDb y el perfil están guardados sin mostrar credenciales.",
-        PropertyList(),[](const PropertyList&)->ReturnValue {return omdb::config_status();});
     mcp.AddTool("self.jarvis.localidad",
         "Memoria de ciudad indicada por el usuario. Consultar antes de planes locales, establecer cuando el usuario indica su ubicación nueva; no obtiene GPS, no afirma eventos locales reales sin fuente verificable. accion consultar y ciudad vacía o establecer y ciudad más país.",
         PropertyList({Property("accion",kPropertyTypeString),Property("ciudad",kPropertyTypeString)}),
@@ -248,34 +238,28 @@ inline void RegisterTools() {
         "Consulta establecimientos REALES mapeados cerca de la ciudad guardada: musica (bares con música en directo), conciertos (salas), museos, exposiciones (galerías), karting, recuerdos, cine, bares, restaurantes. Si no hay ciudad llama localidad. OpenStreetMap no confirma eventos hoy, hora de actuación, apertura, disponibilidad ni precio; no inventar cartelera ni afirmar eventos actuales. No usar posición exacta.",
         PropertyList({Property("categoria",kPropertyTypeString)}),
         [](const PropertyList& p)->ReturnValue {return leisure::venues(p["categoria"].value<std::string>());});
-    mcp.AddTool("self.jarvis.historial_cine",
-        "Memoria local de películas o series vistas. Acción registrar únicamente si el usuario dice que la ha visto y quiere recordarla, listar para consultar recomendaciones y evitar repetir, buscar para título y año, borrar solo petición explícita. Para listar usa titulo vacío, año 0, tipo pelicula, nota 0. Año 0 desconocido, tipo pelicula o serie, nota personal 0 sin nota o 1-10. No registrar recomendaciones como vistas.",
-        PropertyList({Property("accion",kPropertyTypeString),Property("titulo",kPropertyTypeString),Property("anio",kPropertyTypeInteger,0,2100),Property("tipo",kPropertyTypeString),Property("nota",kPropertyTypeInteger,0,10)}),
-        [](const PropertyList& p)->ReturnValue {return cinema::history(p["accion"].value<std::string>(),p["titulo"].value<std::string>(),p["anio"].value<int>(),p["tipo"].value<std::string>(),p["nota"].value<int>());});
-    mcp.AddTool("self.jarvis.temporizador",
-        "Programa un temporizador REAL local, de 1 a 86400 segundos, hasta cuatro simultáneos. Etiqueta opcional vacía. Sonará aunque no haya conversación o esté No molestar. Para 'avísame en 3 minutos' usa 180 segundos. No prometas aviso sin ejecutar esta herramienta correctamente. Se pierde al apagar/reiniciar.",
-        PropertyList({Property("segundos",kPropertyTypeInteger,1,86400),Property("etiqueta",kPropertyTypeString)}),
-        [](const PropertyList& p)->ReturnValue {return jarvis_alarms::timer(p["segundos"].value<int>(),p["etiqueta"].value<std::string>());});
-    mcp.AddTool("self.jarvis.alarma",
-        "Programa una alarma REAL local a una hora HH:MM de España peninsular. diaria=0 próxima ocurrencia o 1 diaria. Sustituye única alarma previa y conserva en memoria. Sonará incluso con No molestar; requiere reloj sincronizado y robot encendido.",
-        PropertyList({Property("hora",kPropertyTypeString),Property("diaria",kPropertyTypeInteger,0,1)}),
-        [](const PropertyList& p)->ReturnValue {return jarvis_alarms::alarm(p["hora"].value<std::string>(),p["diaria"].value<int>());});
-    mcp.AddTool("self.jarvis.avisos_estado",
-        "Consulta alarmas y temporizadores activos, tiempo restante; no cambia nada.",
-        PropertyList(),[](const PropertyList&)->ReturnValue {return jarvis_alarms::describe();});
-    mcp.AddTool("self.jarvis.avisos_cancelar",
-        "Cancela aviso explícitamente: id 0 alarma, 1-4 temporizador concreto, 5 silencia repetición de aviso actual. Consulta estado si hay duda.",
-        PropertyList({Property("id",kPropertyTypeInteger,0,5)}),
-        [](const PropertyList& p)->ReturnValue {return jarvis_alarms::cancel(p["id"].value<int>());});
-    mcp.AddTool("self.jarvis.voz_grave",
-        "Cambia voz de salida local persistentemente si usuario lo pide: modo 0 voz natural, 1 voz de timbre más oscuro y suave de ordenador sereno, sin alterar la velocidad ni el tono fundamental. No cambia proveedor ni acento; no es clonación.",
-        PropertyList({Property("modo",kPropertyTypeInteger,0,1)}),
-        [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::set(v);return v?std::string("Voz grave activada."):std::string("Voz natural activada.");});
-    mcp.AddTool("self.jarvis.demostracion_voz",
-        "Solo cuando se pide imitar teatralmente: modo 2 voz oscura y profunda de villano espacial tipo Darth Vader; modo 3 despedida de ordenador que se oscurece y pierde suavemente intensidad, tipo desconexión de HAL. Efecto temporal 24 segundos. Di una frase ORIGINAL breve en castellano, sin reproducir diálogos, canciones o grabaciones originales. No apagues de verdad el aparato ni cambies alarmas. No usar para conversación normal.",
-        PropertyList({Property("modo",kPropertyTypeInteger,2,3)}),
-        [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::demo(v);return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne, no imites citas de películas."):std::string("Efecto de despedida temporal activado. Di despacio esta despedida original: Jc, mis sistemas pierden fuerza. Hasta que volvamos a encontrarnos. Es una actuación, no un apagado real.");});
+    mcp.AddTool("self.jarvis.avisos",
+        "Alarmas y temporizadores REALES locales. accion temporizador: segundos 1-86400, etiqueta opcional (4 simultáneos, se pierden al reinicio); alarma: hora HH:MM España, diaria 0 próxima o 1 diaria (única persistente); estado consulta; cancelar id 0 alarma, 1-4 temporizador, 5 silencia aviso. Avisan incluso No molestar. No prometas aviso sin guardar correctamente.",
+        PropertyList({Property("accion",kPropertyTypeString),Property("segundos",kPropertyTypeInteger,0,0,86400),
+            Property("etiqueta",kPropertyTypeString,std::string("")),Property("hora",kPropertyTypeString,std::string("")),Property("diaria",kPropertyTypeInteger,0,0,1),Property("id",kPropertyTypeInteger,-1,-1,5)}),
+        [](const PropertyList& p)->ReturnValue {
+            auto a=p["accion"].value<std::string>();
+            if(a=="estado"){return jarvis_alarms::describe();}
+            if(a=="temporizador"){auto n=p["segundos"].value<int>();if(n<1){throw std::runtime_error("Indica duración del temporizador.");}return jarvis_alarms::timer(n,p["etiqueta"].value<std::string>());}
+            if(a=="alarma"){return jarvis_alarms::alarm(p["hora"].value<std::string>(),p["diaria"].value<int>());}
+            if(a=="cancelar"){auto i=p["id"].value<int>();if(i<0){throw std::runtime_error("Indica el ID del aviso.");}return jarvis_alarms::cancel(i);}
+            throw std::runtime_error("Acción de avisos no válida.");
+        });
+    mcp.AddTool("self.jarvis.voz",
+        "Sólo petición explícita: modo 0 voz natural, 1 timbre grave local persistente (no clonación ni cambio de acento); modo 2 efecto teatral oscuro tipo villano espacial, 3 despedida original tipo ordenador que se apaga, ambos temporales 24 segundos. No reproducir audio o diálogos de películas, ni apagar realmente.",
+        PropertyList({Property("modo",kPropertyTypeInteger,0,3)}),
+        [](const PropertyList& p)->ReturnValue {
+            int v=p["modo"].value<int>();
+            if(v<2){jarvis_voice::set(v);return v?std::string("Voz grave activada."):std::string("Voz natural activada.");}
+            jarvis_voice::demo(v);
+            return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne."):std::string("Efecto de despedida temporal activado. Di despacio una despedida original; no apagues realmente.");
+        });
     (void)jarvis_voice::mode(); // initialize NVS outside the audio output thread
-    ESP_LOGI("JARVIS","v0.15 MCP tools registered");
+    ESP_LOGI("JARVIS","v0.15.1 MCP tools registered");
 }
 }
