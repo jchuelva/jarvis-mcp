@@ -36,7 +36,8 @@ inline int date(const std::string& s,int season){
     int d=0,m=0,y=0;char tail=0;
     if(std::sscanf(s.c_str(),"%d/%d/%d%c",&d,&m,&y,&tail)!=3)return -1;
     if(y<100)y+=2000;
-    char b[24];std::snprintf(b,sizeof(b),"%04d-%02d-%02dT12:00Z",y,m,d);
+    if(y<2000||y>2100||m<1||m>12||d<1||d>31)return -1;
+    char b[48];std::snprintf(b,sizeof(b),"%04d-%02d-%02dT12:00Z",y,m,d);
     if((y!=season&&y!=season+1)||football_detail::timestamp(b)<0)return -1;
     return y*10000+m*100+d;
 }
