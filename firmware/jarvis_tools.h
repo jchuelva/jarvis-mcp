@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.11: local MCP tools, no cloud process or credentials.
+// JARVIS v0.12: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -236,14 +236,14 @@ inline void RegisterTools() {
         PropertyList({Property("id",kPropertyTypeInteger,0,5)}),
         [](const PropertyList& p)->ReturnValue {return jarvis_alarms::cancel(p["id"].value<int>());});
     mcp.AddTool("self.jarvis.voz_grave",
-        "Cambia voz de salida local persistentemente si usuario lo pide: modo 0 voz natural, 1 voz grave de ordenador sereno. No cambia proveedor ni acento; no es clonación.",
+        "Cambia voz de salida local persistentemente si usuario lo pide: modo 0 voz natural, 1 voz de timbre más oscuro y suave de ordenador sereno, sin alterar la velocidad ni el tono fundamental. No cambia proveedor ni acento; no es clonación.",
         PropertyList({Property("modo",kPropertyTypeInteger,0,1)}),
         [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::set(v);return v?std::string("Voz grave activada."):std::string("Voz natural activada.");});
     mcp.AddTool("self.jarvis.demostracion_voz",
-        "Solo cuando se pide imitar teatralmente: modo 2 voz oscura y profunda de villano espacial tipo Darth Vader; modo 3 despedida de ordenador con tono descendente tipo desconexión de HAL. Efecto temporal 24 segundos. Di una frase ORIGINAL breve en castellano, sin reproducir diálogos, canciones o grabaciones originales. No apagues de verdad el aparato ni cambies alarmas. No usar para conversación normal.",
+        "Solo cuando se pide imitar teatralmente: modo 2 voz oscura y profunda de villano espacial tipo Darth Vader; modo 3 despedida de ordenador que se oscurece y pierde suavemente intensidad, tipo desconexión de HAL. Efecto temporal 24 segundos. Di una frase ORIGINAL breve en castellano, sin reproducir diálogos, canciones o grabaciones originales. No apagues de verdad el aparato ni cambies alarmas. No usar para conversación normal.",
         PropertyList({Property("modo",kPropertyTypeInteger,2,3)}),
-        [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::demo(v);return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne, no imites citas de películas."):std::string("Descenso de tono temporal activado. Di despacio esta despedida original: Jc, mis sistemas pierden fuerza. Hasta que volvamos a encontrarnos. Es una actuación, no un apagado real.");});
+        [](const PropertyList& p)->ReturnValue {int v=p["modo"].value<int>();jarvis_voice::demo(v);return v==2?std::string("Efecto oscuro temporal activado. Di una frase original y solemne, no imites citas de películas."):std::string("Efecto de despedida temporal activado. Di despacio esta despedida original: Jc, mis sistemas pierden fuerza. Hasta que volvamos a encontrarnos. Es una actuación, no un apagado real.");});
     (void)jarvis_voice::mode(); // initialize NVS outside the audio output thread
-    ESP_LOGI("JARVIS","v0.11 MCP tools registered");
+    ESP_LOGI("JARVIS","v0.12 MCP tools registered");
 }
 }

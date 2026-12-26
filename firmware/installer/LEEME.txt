@@ -1,7 +1,7 @@
-JARVIS v0.11 - Cesped Company - VERSION DE PRUEBA
+JARVIS v0.12 - Cesped Company - VERSION DE PRUEBA
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.11.bat. Confirma S.
+Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.12.bat. Confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
 Conserva lente, colores de bateria, YARVIS, No molestar, tiempo, titulares, volumen,
 clasificacion y calendario F1, proximos partidos de Sevilla, Betis y Espana.
@@ -12,8 +12,8 @@ Novedades:
   fichero esta incompleto o tiene mas de 12 horas, no inventar partidos.
   No requiere PC ni suscripcion nueva.
 - Voz grave local por defecto. Di "pon tu voz natural" o "activa la voz grave".
-  Es un filtro experimental, no clonacion ni cambio de acento.
-- "Imita la desconexion de HAL" (tono descendente, despedida original, no apaga).
+  Timbre oscuro mediante ecualizacion suave, sin trocear ni cambiar el tono\n  fundamental. No es clonacion ni cambio de acento.
+- "Imita la desconexion de HAL" (timbre e intensidad descendentes, despedida original, no apaga).
   "Pon voz oscura como Darth Vader" (efecto de voz temporal, sin audio de peliculas).
 - Liga: resultados, medias y ranking de goles, corners, faltas, tiros, tiros a
   puerta, amarillas y rojas; casa/fuera, enfrentamientos y pronostico estadistico

@@ -26,39 +26,30 @@ inline int effective(){
     int v=demo_mode.load();if(v&&static_cast<uint32_t>(esp_timer_get_time()/1000)-demo_start.load()<24000)return v;
     return mode().load();
 }
-// Real-time two-head granular pitch shift, about -2 semitones, no length change.
-// Slight high-frequency attenuation. Applied exclusively to speaking-state PCM.
+// Smooth, zero-lookahead darkening EQ. No granular delay or pitch/time shifting.
+// Keeps exactly one output sample per input sample and avoids periodic artifacts.
 struct Filter {
-    std::array<int16_t,2048> ring{};unsigned pos=0,phase=0;int smooth=0;bool running=false;
-    void reset(){running=false;phase=0;pos=0;smooth=0;}
+    int32_t low_q8=0;bool running=false;
+    void reset(){running=false;low_q8=0;}
     void process(std::vector<int16_t>& pcm,int rate,int voice_mode){
         if(!voice_mode||rate<16000||rate>48000){reset();return;}
         if(pcm.empty())return;
-        if(!running){ring.fill(pcm.front());smooth=pcm.front();running=true;}
-        const unsigned span=static_cast<unsigned>(rate*32/1000); // 32 ms
-        unsigned depth=7209;
-        if(voice_mode==2)depth=14000;
+        if(!running){low_q8=static_cast<int32_t>(pcm.front())*256;running=true;}
+        // About 850 Hz low-pass at 24 kHz. Blend with original so speech stays clear.
+        const int alpha=std::clamp(1152000/rate,20,72);
+        int blend=voice_mode==2?170:76, gain=256;
         if(voice_mode==3){
             auto elapsed=static_cast<uint32_t>(esp_timer_get_time()/1000)-demo_start.load();
-            depth=7209+static_cast<unsigned>(std::min<uint32_t>(elapsed,12000))*19000/12000;
+            auto t=std::min<uint32_t>(elapsed,12000);
+            blend=76+static_cast<int>(t)*114/12000;
+            gain=256-static_cast<int>(t)*40/12000;
         }
-        const unsigned step=std::max(1u,depth/span);
         for(auto& x:pcm){
-            ring[pos]=x;
-            auto sample=[&](unsigned p){
-                unsigned d=(span*p)+8*65536u;
-                unsigned i=(pos+2048-(d>>16))&2047u,j=(i+2047)&2047u;
-                int frac=d&65535u;
-                return (static_cast<int>(ring[i])*(65536-frac)+static_cast<int>(ring[j])*frac)/65536;
-            };
-            auto weight=[](unsigned p){return p<32768?p*2:(65535-p)*2;};
-            unsigned b=(phase+32768)&65535u;
-            // Triangular complementary crossfade; zero at each delay wrap.
-            int64_t y=static_cast<int64_t>(sample(phase))*weight(phase)+static_cast<int64_t>(sample(b))*weight(b);
-            int v=static_cast<int>(y/65536);
-            smooth+=(v-smooth)*(voice_mode==2?1:3)/4;
-            x=static_cast<int16_t>(std::clamp(smooth,-32768,32767));
-            pos=(pos+1)&2047u;phase=(phase+step)&65535u;
+            const int32_t input=static_cast<int32_t>(x)*256;
+            low_q8+=(input-low_q8)*alpha/256;
+            int32_t mixed=(static_cast<int32_t>(x)*(256-blend)+(low_q8/256)*blend)/256;
+            mixed=mixed*gain/256;
+            x=static_cast<int16_t>(std::clamp(mixed,-32768,32767));
         }
     }
 };

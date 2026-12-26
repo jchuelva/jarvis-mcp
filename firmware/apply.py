@@ -306,3 +306,8 @@ replace(codec,'void Es8311AudioCodec::EnableInput(bool enable) {','''void Es8311
 
 void Es8311AudioCodec::EnableInput(bool enable) {''')
 print("JARVIS v0.10 source overlay applied")
+
+# Trace tool selection (names only; never log user arguments or conversations).
+mcp_source=root/"main/mcp_server.cc"
+replace(mcp_source,'    auto tool_iter = std::find_if(tools_.begin(), tools_.end(),','    ESP_LOGI("JARVIS_MCP", "Call: %s", tool_name.c_str());\n    auto tool_iter = std::find_if(tools_.begin(), tools_.end(),')
+replace(mcp_source,'    if (next_cursor.empty()) {','    ESP_LOGI("JARVIS_MCP", "List page: bytes=%u next=%s", static_cast<unsigned>(json.size()), next_cursor.c_str());\n    if (next_cursor.empty()) {')
