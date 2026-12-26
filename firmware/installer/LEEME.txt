@@ -1,12 +1,29 @@
-JARVIS v0.13 - Cesped Company - VERSION DE PRUEBA
+JARVIS v0.14 - Cesped Company - VERSION DE PRUEBA
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.13.bat. Confirma S.
+Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.14.bat. Confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
 Conserva lente, colores de bateria, YARVIS, No molestar, tiempo, titulares, volumen,
 clasificacion y calendario F1, proximos partidos de Sevilla, Betis y Espana.
 
-Novedades:
+Novedades v0.14:
+- Estrenos semanales de plataformas. Di "Yarvis, que estrenos hay en Netflix
+  esta semana", "que series nuevas llegan la semana que viene", o "que peliculas
+  se estrenan en Disney Plus". Semana de lunes a domingo en Espana.
+- Series: TVmaze (CC BY-SA 4.0), estrenos de primera temporada o nueva temporada
+  en Netflix, HBO Max, Disney+, Peacock, Prime Video y Apple TV+. La disponibilidad
+  internacional NO confirma Espana; los estrenos de EE. UU. se identifican.
+- Peliculas: agenda editorial de Decine21 para Netflix, HBO Max, Disney+,
+  Prime Video y Apple TV+, solo fechas publicadas, cobertura parcial. No hay
+  fuente de peliculas de Peacock. Nunca confundir fecha del articulo y estreno.
+- Los calendarios se actualizan cada seis horas desde GitHub, sin PC encendido
+  ni claves. Si los datos tienen mas de 18 horas o no cubren la semana, se
+  informa de la falta de datos, no se inventan estrenos.
+- Ficha y reparto de series segun TVmaze como alternativa. Su nota NO es IMDb.
+  IMDbAPI.dev no responde en las pruebas; la puntuacion IMDb y filmografia
+  de peliculas siguen pendientes de una fuente operativa.
+
+Conserva las mejoras anteriores:
 - Cierre local por silencio: unos 8 segundos sin voz cuando espera respuesta.
   Si detecta voz, espera hasta 22 segundos adicionales para no cortar la
   respuesta. Vuelve al reposo con un chime original suave (0,35 segundos),
@@ -17,15 +34,16 @@ Novedades:
   fichero esta incompleto o tiene mas de 12 horas, no inventar partidos.
   No requiere PC ni suscripcion nueva.
 - Voz grave local por defecto. Di "pon tu voz natural" o "activa la voz grave".
-  Timbre oscuro mediante ecualizacion suave, sin trocear ni cambiar el tono\n  fundamental. No es clonacion ni cambio de acento.
+  Timbre oscuro mediante ecualizacion suave, sin trocear ni cambiar el tono
+  fundamental. No es clonacion ni cambio de acento.
 - "Imita la desconexion de HAL" (timbre e intensidad descendentes, despedida original, no apaga).
   "Pon voz oscura como Darth Vader" (efecto de voz temporal, sin audio de peliculas).
 - Liga: resultados, medias y ranking de goles, corners, faltas, tiros, tiros a
   puerta, amarillas y rojas; casa/fuera, enfrentamientos y pronostico estadistico
   orientativo (no calibrado, no incluye alineaciones o lesiones).
 - Goleadores y estadisticas individuales publicadas por ESPN por equipo.
-- IMDb: busca titulos y puntuaciones, consulta reparto y filmografia por ID
-  comprobado; usa IMDbAPI.dev, servicio comunitario gratuito externo.
+- IMDb: la consulta comunitaria anterior se conserva como alternativa sin
+  garantia; la fuente no responde en las pruebas. No inventar puntuaciones.
 - Historial local: "recuerda que he visto esta pelicula", "que series he visto",
   "recomiendame una que no haya visto". Guardado explicito, hasta 3072 bytes.
 - "Pon un temporizador de tres minutos", "pon una alarma diaria a las ocho",

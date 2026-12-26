@@ -1,5 +1,5 @@
 #pragma once
-// JARVIS v0.13: local MCP tools, no cloud process or credentials.
+// JARVIS v0.14: local MCP tools, no cloud process or credentials.
 #include "board.h"
 #include "audio_codec.h"
 #include "mcp_server.h"
@@ -18,6 +18,7 @@
 #include "jarvis_liga_stats.h"
 #include "jarvis_player_stats.h"
 #include "jarvis_cinema.h"
+#include "jarvis_streaming.h"
 #include "jarvis_alarms.h"
 #include "jarvis_voice.h"
 
@@ -204,6 +205,18 @@ inline void RegisterTools() {
         "Ranking individual por equipo de Primera División: goles, asistencias, tiros, tiros a puerta, faltas cometidas o faltas recibidas. Temporada 0 actual. No es ranking individual de toda la Liga.",
         PropertyList({Property("equipo",kPropertyTypeString),Property("metrica",kPropertyTypeString),Property("temporada",kPropertyTypeInteger,0,2100)}),
         [](const PropertyList& p)->ReturnValue {return players::team_players(p["temporada"].value<int>(),p["equipo"].value<std::string>(),p["metrica"].value<std::string>());});
+    mcp.AddTool("self.jarvis.estrenos_streaming",
+        "Consulta estrenos de Netflix, HBO Max, Disney+, Peacock, Prime Video y Apple TV+ esta semana o la siguiente. USA SIEMPRE por estrenos. plataforma: todas o nombre. tipo: todos, peliculas, series. semana: 0 esta semana (lunes a domingo de España), 1 próxima semana. Separa películas de agenda editorial española (selección parcial) de series TVmaze (internacional no confirma España; US solo EE. UU.). No inventes estrenos, puntuaciones ni disponibilidad. Si falta fuente dilo claramente.",
+        PropertyList({Property("plataforma",kPropertyTypeString),Property("tipo",kPropertyTypeString),Property("semana",kPropertyTypeInteger,0,1)}),
+        [](const PropertyList& p)->ReturnValue {return streaming::premieres(p["plataforma"].value<std::string>(),p["tipo"].value<std::string>(),p["semana"].value<int>());});
+    mcp.AddTool("self.jarvis.serie_ficha",
+        "Consulta una serie por título en TVmaze: año, géneros, estado, identificación IMDb si consta y puntuación de TVmaze (NO IMDb). Usar como alternativa para series cuando IMDb falla; no confundir notas ni afirmar disponibilidad.",
+        PropertyList({Property("titulo",kPropertyTypeString)}),
+        [](const PropertyList& p)->ReturnValue {return streaming::tvmaze_show(p["titulo"].value<std::string>());});
+    mcp.AddTool("self.jarvis.serie_reparto",
+        "Consulta reparto y personajes según TVmaze, no IMDb. id es identificador numérico TVmaze obtenido previamente de serie_ficha, no inventar IDs.",
+        PropertyList({Property("id",kPropertyTypeInteger,1,10000000)}),
+        [](const PropertyList& p)->ReturnValue {return streaming::tvmaze_cast(p["id"].value<int>());});
     mcp.AddTool("self.jarvis.imdb_buscar",
         "Busca películas y series en IMDbAPI.dev por título, año o palabras. Para toda consulta de nota IMDb usa esta herramienta; recomienda películas con nota verificada, no inventes ni confundas versiones. Usa título original si el español no encuentra coincidencias.",
         PropertyList({Property("titulo",kPropertyTypeString)}),
