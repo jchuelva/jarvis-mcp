@@ -1,12 +1,17 @@
-JARVIS v0.12 - Cesped Company - VERSION DE PRUEBA
+JARVIS v0.13 - Cesped Company - VERSION DE PRUEBA
 
 Extrae todo en C:\BALL. Conserva firmware_backup.bin de 16 MiB.
-Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.12.bat. Confirma S.
+Cierra el monitor serie (Ctrl+]) y ejecuta INSTALAR_JARVIS_v0.13.bat. Confirma S.
 No desconectes el robot hasta acabar. Solo se modifica la aplicacion en 0x20000.
 Conserva lente, colores de bateria, YARVIS, No molestar, tiempo, titulares, volumen,
 clasificacion y calendario F1, proximos partidos de Sevilla, Betis y Espana.
 
 Novedades:
+- Cierre local por silencio: unos 8 segundos sin voz cuando espera respuesta.
+  Si detecta voz, espera hasta 22 segundos adicionales para no cortar la
+  respuesta. Vuelve al reposo con un chime original suave (0,35 segundos),
+  sin despedida hablada. Durante No molestar, cierre sin sonido.
+  Si el servidor inicia una despedida antes del plazo, requiere prueba real.
 - Calendario de Primera Division: los 20 equipos, primer partido y jornada,
   actualizado cada tres horas en GitHub desde los calendarios ESPN. Si el
   fichero esta incompleto o tiene mas de 12 horas, no inventar partidos.

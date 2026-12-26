@@ -311,3 +311,31 @@ print("JARVIS v0.10 source overlay applied")
 mcp_source=root/"main/mcp_server.cc"
 replace(mcp_source,'    auto tool_iter = std::find_if(tools_.begin(), tools_.end(),','    ESP_LOGI("JARVIS_MCP", "Call: %s", tool_name.c_str());\n    auto tool_iter = std::find_if(tools_.begin(), tools_.end(),')
 replace(mcp_source,'    if (next_cursor.empty()) {','    ESP_LOGI("JARVIS_MCP", "List page: bytes=%u next=%s", static_cast<unsigned>(json.size()), next_cursor.c_str());\n    if (next_cursor.empty()) {')
+
+# Silent end of conversation: local monotonic inactivity deadline. 
+# Existing user speech and pending playback take priority over the timer.
+shutil.copyfile(here/"jarvis_idle.h",root/"main/jarvis_idle.h")
+shutil.copyfile(here/"jarvis_chime.h",root/"main/jarvis_chime.h")
+replace(application,'#include "jarvis_alarms.h"','#include "jarvis_alarms.h"\n#include "jarvis_idle.h"\n#include "jarvis_chime.h"')
+replace(application,'        xEventGroupSetBits(event_group_, MAIN_EVENT_VAD_CHANGE);','        if (GetDeviceState() == kDeviceStateListening) jarvis_idle::set_voice(speaking);\n        xEventGroupSetBits(event_group_, MAIN_EVENT_VAD_CHANGE);')
+replace(application,'    protocol_->OnAudioChannelOpened([this, codec, &board]() {','    protocol_->OnAudioChannelOpened([this, codec, &board]() {\n        jarvis_idle::closed.store(false);\n        jarvis_idle::speaking.store(false);\n        jarvis_idle::activity.store(0);')
+replace(application,'        if (strcmp(type->valuestring, "tts") == 0) {','        if (strcmp(type->valuestring, "tts") == 0) {\n            if (jarvis_idle::closed.load()) return;')
+replace(application,'                    aborted_ = false;\n                    SetDeviceState(kDeviceStateSpeaking);','                    if (jarvis_idle::closed.load()) return;\n                    jarvis_idle::speaking.store(false);\n                    aborted_ = false;\n                    SetDeviceState(kDeviceStateSpeaking);')
+replace(application,'        } else if (strcmp(type->valuestring, "stt") == 0) {\n            auto text = cJSON_GetObjectItem(root, "text");','        } else if (strcmp(type->valuestring, "stt") == 0) {\n            if (jarvis_idle::closed.load()) return;\n            auto text = cJSON_GetObjectItem(root, "text");\n            if (cJSON_IsString(text) && text->valuestring[0]) jarvis_idle::mark_activity();')
+replace(application,'            // Print debug info every 10 seconds','''            static jarvis_idle::Gate silent_end;
+            bool waiting = GetDeviceState() == kDeviceStateListening &&
+                listening_mode_ != kListeningModeManualStop &&
+                !pending_listening_start_ && protocol_ && protocol_->IsAudioChannelOpened() &&
+                audio_service_.IsAudioProcessorRunning() && audio_service_.IsPlaybackIdle();
+            if (silent_end.tick(jarvis_idle::now_ms(), waiting,
+                                jarvis_idle::speaking.load(), jarvis_idle::activity.load()) &&
+                !jarvis_idle::speaking.load()) {
+                ESP_LOGI("JARVIS_IDLE", "Local silence timeout, close without spoken goodbye");
+                jarvis_idle::closed.store(true);
+                audio_service_.EnableVoiceProcessing(false);
+                protocol_->CloseAudioChannel();
+                SetDeviceState(kDeviceStateIdle);
+                if (!jarvis_dnd::active()) audio_service_.PlaySound(jarvis_chime::sound());
+            }
+
+            // Print debug info every 10 seconds''')
