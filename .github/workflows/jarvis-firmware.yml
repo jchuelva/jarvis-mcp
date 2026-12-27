@@ -1,9 +1,5 @@
-name: JARVIS v0.15.1 firmware (Spotpear 1.28 BOX)
+name: JARVIS health prototype (experimental - not for installation)
 on:
-  push:
-    paths:
-      - 'firmware/**'
-      - '.github/workflows/jarvis-firmware.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -76,7 +72,7 @@ jobs:
       - name: Upload app-only test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-spotpear-1.28-v0.15.1-app-only
+          name: jarvis-health-prototype-do-not-install
           path: output/
           if-no-files-found: error
           retention-days: 7
