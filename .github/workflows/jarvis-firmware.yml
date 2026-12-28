@@ -1,7 +1,7 @@
-name: JARVIS v0.17 firmware (Spotpear 1.28 BOX)
+name: JARVIS v0.18 firmware (Spotpear 1.28 BOX)
 on:
   push:
-    branches: [v0.17-wikidata-inventario]
+    branches: [v0.18-smartlife]
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,7 +60,7 @@ jobs:
           mkdir -p output
           python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); assert b[0]==0xe9 and len(b)<=0x3f0000, "Invalid or oversized ESP application"; print("Image bytes:", len(b))'
           python3 firmware/installer/configurar_jarvis.py --check-image upstream/build/xiaozhi.bin
-          cp upstream/build/xiaozhi.bin output/jarvis_v0_17_app.bin
+          cp upstream/build/xiaozhi.bin output/jarvis_v0_18_app.bin
           cp upstream/partitions/v2/16m.csv output/partitions-reference.csv
           if [ -f football-source-check.json ]; then cp football-source-check.json output/; fi
           if [ -f sports-source-check.json ]; then cp sports-source-check.json output/; fi
@@ -69,12 +69,12 @@ jobs:
           if [ -f streaming-source-check.json ]; then cp streaming-source-check.json output/; fi
           if [ -f leisure-source-check.json ]; then cp leisure-source-check.json output/; fi
           if [ -f info-source-check.json ]; then cp info-source-check.json output/; fi
-          (cd output && sha256sum jarvis_v0_17_app.bin > SHA256.txt)
+          (cd output && sha256sum jarvis_v0_18_app.bin > SHA256.txt)
           python3 firmware/make_lens.py /tmp/jarvis_lens_generated.h output/JARVIS_lente_roja.png
       - name: Upload app-only test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-spotpear-1.28-v0.17-app-only
+          name: jarvis-spotpear-1.28-v0.18-app-only
           path: output/
           if-no-files-found: error
           retention-days: 7
