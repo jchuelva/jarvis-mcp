@@ -1,5 +1,7 @@
-name: JARVIS health prototype (experimental - not for installation)
+name: JARVIS v0.16 firmware (Spotpear 1.28 BOX)
 on:
+  push:
+    branches: [v0.16-salud-borrador]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +34,9 @@ jobs:
       - name: Check geocoding and leisure source
         continue-on-error: true
         run: python3 firmware/probe_leisure.py
+      - name: Check Wikipedia, Wikidata and health sources
+        continue-on-error: true
+        run: python3 firmware/probe_info.py
       - name: Checkout exact upstream version
         uses: actions/checkout@v4
         with:
@@ -55,7 +60,7 @@ jobs:
           mkdir -p output
           python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); assert b[0]==0xe9 and len(b)<=0x3f0000, "Invalid or oversized ESP application"; print("Image bytes:", len(b))'
           python3 firmware/installer/configurar_jarvis.py --check-image upstream/build/xiaozhi.bin
-          cp upstream/build/xiaozhi.bin output/jarvis_v0_15_1_app.bin
+          cp upstream/build/xiaozhi.bin output/jarvis_v0_16_app.bin
           cp upstream/partitions/v2/16m.csv output/partitions-reference.csv
           if [ -f football-source-check.json ]; then cp football-source-check.json output/; fi
           if [ -f sports-source-check.json ]; then cp sports-source-check.json output/; fi
@@ -63,16 +68,13 @@ jobs:
           if [ -f calendar-source-check.json ]; then cp calendar-source-check.json output/; fi
           if [ -f streaming-source-check.json ]; then cp streaming-source-check.json output/; fi
           if [ -f leisure-source-check.json ]; then cp leisure-source-check.json output/; fi
-          (cd output && sha256sum jarvis_v0_15_1_app.bin > SHA256.txt)
+          if [ -f info-source-check.json ]; then cp info-source-check.json output/; fi
+          (cd output && sha256sum jarvis_v0_16_app.bin > SHA256.txt)
           python3 firmware/make_lens.py /tmp/jarvis_lens_generated.h output/JARVIS_lente_roja.png
-          cp firmware/installer/configurar_jarvis.py output/
-          python3 -c 'from pathlib import Path; p=Path("firmware/installer/INSTALAR_JARVIS_v0.15.1.bat"); Path("output/INSTALAR_JARVIS_v0.15.1.bat").write_bytes(p.read_text().replace("\n","\r\n").encode("ascii"))'
-          cp firmware/installer/CONFIGURAR_OMDB.bat output/
-          cp firmware/installer/LEEME.txt output/
       - name: Upload app-only test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-health-prototype-do-not-install
+          name: jarvis-spotpear-1.28-v0.16-app-only
           path: output/
           if-no-files-found: error
           retention-days: 7
