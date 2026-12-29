@@ -31,7 +31,23 @@ shutil.copyfile(here/"jarvis_health.h",board/"jarvis_health.h")
 shutil.copyfile(here/"jarvis_knowledge.h",board/"jarvis_knowledge.h")
 shutil.copyfile(here/"jarvis_inventory.h",board/"jarvis_inventory.h")
 shutil.copyfile(here/"jarvis_smartlife.h",board/"jarvis_smartlife.h")
-replace(root/"main/CMakeLists.txt","                    PRIV_REQUIRES\n                        esp_pm","                    PRIV_REQUIRES\n                        esp_http_client\n                        esp_pm")
+shutil.copyfile(here/"jarvis_ilink_protocol.h",board/"jarvis_ilink_protocol.h")
+shutil.copyfile(here/"jarvis_ilink.h",board/"jarvis_ilink.h")
+import json
+board_config=board/"config.json"
+cfg=json.loads(board_config.read_text())
+assert len(cfg["builds"])==1
+cfg["builds"][0]["sdkconfig_append"] += [
+ "CONFIG_BT_ENABLED=y", "CONFIG_BT_NIMBLE_ENABLED=y", "CONFIG_BT_BLUEDROID_ENABLED=n",
+ "CONFIG_BT_NIMBLE_ROLE_CENTRAL=y", "CONFIG_BT_NIMBLE_ROLE_OBSERVER=y",
+ "CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n", "CONFIG_BT_NIMBLE_ROLE_BROADCASTER=n",
+ "CONFIG_BT_NIMBLE_GATT_CLIENT=y", "CONFIG_BT_NIMBLE_GATT_SERVER=n",
+ "CONFIG_BT_NIMBLE_SECURITY_ENABLE=n", "CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1",
+ "CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y"
+]
+board_config.write_text(json.dumps(cfg,indent=2))
+
+replace(root/"main/CMakeLists.txt","                    PRIV_REQUIRES\n                        esp_pm","                    PRIV_REQUIRES\n                        esp_http_client\n                        bt\n                        esp_pm")
 shutil.copyfile(here/"jarvis_player_stats.h",board/"jarvis_player_stats.h")
 shutil.copyfile(here/"jarvis_alarms.h",root/"main/jarvis_alarms.h")
 shutil.copyfile(here/"jarvis_voice.h",root/"main/jarvis_voice.h")
@@ -355,3 +371,4 @@ replace(application,'            // Print debug info every 10 seconds','''      
             }
 
             // Print debug info every 10 seconds''')
+

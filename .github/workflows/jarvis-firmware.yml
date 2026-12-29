@@ -1,7 +1,7 @@
-name: JARVIS v0.18 firmware (Spotpear 1.28 BOX)
+name: JARVIS v0.19 firmware (Spotpear 1.28 BOX)
 on:
   push:
-    branches: [v0.18-smartlife]
+    branches: [v0.19-ilink]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,27 +16,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check public football data source
-        continue-on-error: true
-        run: python3 firmware/probe_football.py
-      - name: Check sports data sources
-        continue-on-error: true
-        run: python3 firmware/probe_sports.py
-      - name: Check community IMDb data source
-        continue-on-error: true
-        run: python3 firmware/probe_cinema.py
-      - name: Verify published LaLiga cache
-        continue-on-error: true
-        run: python3 firmware/probe_calendar.py
-      - name: Verify published weekly streaming calendars
-        continue-on-error: true
-        run: python3 firmware/probe_streaming.py
-      - name: Check geocoding and leisure source
-        continue-on-error: true
-        run: python3 firmware/probe_leisure.py
-      - name: Check Wikipedia, Wikidata and health sources
-        continue-on-error: true
-        run: python3 firmware/probe_info.py
+      - name: Test iLink protocol (synthetic)
+        run: g++ -std=c++17 -Wall -Wextra -Werror tests/ilink/test_protocol.cpp -o /tmp/ilink-test && /tmp/ilink-test
       - name: Checkout exact upstream version
         uses: actions/checkout@v4
         with:
@@ -60,7 +41,8 @@ jobs:
           mkdir -p output
           python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); assert b[0]==0xe9 and len(b)<=0x3f0000, "Invalid or oversized ESP application"; print("Image bytes:", len(b))'
           python3 firmware/installer/configurar_jarvis.py --check-image upstream/build/xiaozhi.bin
-          cp upstream/build/xiaozhi.bin output/jarvis_v0_18_app.bin
+          python3 -c 'from pathlib import Path; b=Path("upstream/build/xiaozhi.bin").read_bytes(); s=b"JARVIS_ILINK_V19_START".ljust(24,bytes(1))+bytes(6)+b"JARVIS_ILINK_V19_END".ljust(24,bytes(1)); assert b.count(s)==1'
+          cp upstream/build/xiaozhi.bin output/jarvis_v0_19_app.bin
           cp upstream/partitions/v2/16m.csv output/partitions-reference.csv
           if [ -f football-source-check.json ]; then cp football-source-check.json output/; fi
           if [ -f sports-source-check.json ]; then cp sports-source-check.json output/; fi
@@ -69,12 +51,13 @@ jobs:
           if [ -f streaming-source-check.json ]; then cp streaming-source-check.json output/; fi
           if [ -f leisure-source-check.json ]; then cp leisure-source-check.json output/; fi
           if [ -f info-source-check.json ]; then cp info-source-check.json output/; fi
-          (cd output && sha256sum jarvis_v0_18_app.bin > SHA256.txt)
+          (cd output && sha256sum jarvis_v0_19_app.bin > SHA256.txt)
           python3 firmware/make_lens.py /tmp/jarvis_lens_generated.h output/JARVIS_lente_roja.png
       - name: Upload app-only test artifact
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-spotpear-1.28-v0.18-app-only
+          name: jarvis-spotpear-1.28-v0.19-app-only
           path: output/
           if-no-files-found: error
           retention-days: 7
+
