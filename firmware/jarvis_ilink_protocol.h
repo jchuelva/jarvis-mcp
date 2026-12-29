@@ -5,7 +5,7 @@
 #include <string>
 #include <stdexcept>
 namespace jarvis::ilink {
-enum class Op { Status, On, Off, Brightness, Color };
+enum class Op { Status, On, Off, Brightness, Color, Combined };
 struct Request { Op op=Op::Status; uint8_t level=0,r=0,g=0,b=0; };
 struct Packet { std::array<uint8_t,10> bytes{}; size_t len=0; };
 inline Packet frame(Request req) {
@@ -15,7 +15,7 @@ inline Packet frame(Request req) {
         case Op::Status:a[4]=0x15;a[5]=6;break;
         case Op::On:case Op::Off:a[4]=5;a[5]=req.op==Op::On;break;
         case Op::Brightness:if(!req.level)throw std::runtime_error("Brillo inválido");a[4]=1;a[5]=req.level;break;
-        case Op::Color:a[2]=3;a[4]=2;a[5]=req.r;a[6]=req.g;a[7]=req.b;p.len=9;break;
+        case Op::Combined:case Op::Color:a[2]=3;a[4]=2;a[5]=req.r;a[6]=req.g;a[7]=req.b;p.len=9;break;
     }
     unsigned sum=0;for(size_t i=0;i+1<p.len;++i)sum+=a[i];
     a[p.len-1]=uint8_t(0xff-sum);return p;
@@ -33,6 +33,7 @@ inline bool matches(Request q,Status s) {
         case Op::On:return s.on;
         case Op::Off:return !s.on;
         case Op::Brightness:return s.on&&int(s.level)-int(q.level)<=2&&int(q.level)-int(s.level)<=2;
+        case Op::Combined:return matches(Request{Op::Brightness,q.level},s)&&matches(Request{Op::Color,0,q.r,q.g,q.b},s);
         case Op::Color:return s.on&&s.r==q.r&&s.g==q.g&&s.b==q.b;
     }
     return false;
@@ -52,6 +53,11 @@ inline Request choose(const std::string& action,const std::string& value) {
         if(pct<1||pct>100)throw std::runtime_error("Brillo de 1 a 100.");
         q.op=Op::Brightness;q.level=(pct*255+50)/100;return q;
     }
+    if(action=="combinado"){
+        auto sep=v.find(':');if(sep==std::string::npos)throw std::runtime_error("Indica color y brillo.");
+        auto c=choose("color","confirmo:"+v.substr(0,sep));
+        c.level=choose("brillo","confirmo:"+v.substr(sep+1)).level;c.op=Op::Combined;return c;
+    }
     if(action=="color"){
         q.op=Op::Color;
         if(v=="rojo"){q.r=255;}
@@ -65,5 +71,18 @@ inline Request choose(const std::string& action,const std::string& value) {
         return q;
     }
     throw std::runtime_error("Orden iLink no admitida.");
+}
+// Slot key advances at 08:00, 10:00, 20:00 and 22:00, not at midnight.
+inline int32_t slot_key(int64_t local){
+    int32_t day=local/86400;int m=(local%86400)/60;
+    if(m<480)return (day-1)*4+3;
+    return day*4+(m<600?0:m<1200?1:m<1320?2:3);
+}
+inline Request preset(int32_t key){
+    switch(key%4){
+        case 0:case 2:return {Op::Combined,77,0,255,0};
+        case 1:return {Op::Combined,255,255,255,255};
+        default:return {Op::Combined,38,0,0,255};
+    }
 }
 }

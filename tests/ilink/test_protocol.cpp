@@ -22,5 +22,19 @@ int main(){
     assert(matches(choose("brillo","confirmo:50"),s));assert(matches(choose("color","confirmo:azul"),s));assert(!matches(choose("apagar","confirmo"),s));assert(!matches(choose("color","confirmo:rojo"),s));
     assert(!parse(sample,14,s));sample[14]^=1;assert(!parse(sample,15,s));
     assert(!matches(choose("color","confirmo:azul"),Status{false,0,0,255,128}));
-    puts("iLink protocol fixtures: OK");
+    auto q=choose("combinado","confirmo:amarillo:50");
+    assert(q.op==Op::Combined&&q.r==255&&q.g==255&&q.b==0&&q.level==128);
+    assert(matches(q,Status{true,255,255,0,128}));
+    assert(!matches(q,Status{false,255,255,0,128}));
+    assert(!matches(q,Status{true,255,255,0,77}));
+    fails([]{choose("combinado","confirmo:verde:101");});
+    int64_t day=20000*86400LL;
+    assert(slot_key(day+479*60)==slot_key(day-1));
+    assert(preset(slot_key(day+479*60)).b==255);
+    assert(preset(slot_key(day+480*60)).level==77);
+    assert(preset(slot_key(day+600*60)).level==255);
+    assert(preset(slot_key(day+1200*60)).g==255);
+    assert(preset(slot_key(day+1320*60)).level==38);
+    assert(slot_key(day+86400)==slot_key(day+86399));
+    puts("iLink protocol and schedule fixtures: OK");
 }
